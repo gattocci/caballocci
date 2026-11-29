@@ -17,6 +17,7 @@ import { PastePostsDialog } from './PastePostsDialog'
 import { useBoardWorkGroups } from './useBoardWorkGroups'
 import { useWorkGroupOrder } from './useWorkGroupOrder'
 import { childrenByParent, subtreeGroupIds, subtreePostIds } from '../../shared/work-group-tree'
+import { persistCollectionScopePreference, readCollectionScopePreferences, resolveCollectionScope } from '../../shared/collection-scope'
 import { useBoardList } from './useBoardList'
 import { useBoardLanes } from './useBoardLanes'
 import { useBoardSelection } from './useBoardSelection'
@@ -48,9 +49,7 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const [listSort, setListSort] = useState<'title' | 'status' | 'format' | 'collection' | 'date'>('date')
   const [listSortDirection, setListSortDirection] = useState<'asc' | 'desc'>('asc')
   const [listPage, setListPage] = useState(0)
-  const [includeSubcollections, setIncludeSubcollections] = useState<boolean>(() => {
-    try { return localStorage.getItem('caballocci.include-subcollections') === 'true' } catch { return false }
-  })
+  const [collectionScopes, setCollectionScopes] = useState(() => readCollectionScopePreferences())
   useEffect(() => { setListGroup(''); setListPage(0) }, [activeSpace, selectedWorkGroupId])
   const boardSelection = useBoardSelection({ allPosts, query, activeSpace, selectedWorkGroupId, listFilterKey: [listStatus, listFormat, listGroup, listFrom, listTo].join('|'), setListPage, moveWithStacks })
   const {
@@ -205,6 +204,14 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   }
   const selectedSubtreePostIds = selectedWorkGroup ? subtreePostIds(scopedWorkGroups, selectedWorkGroup.id) : null
   const selectedDirectPostIds = selectedWorkGroup ? selectedWorkGroup.postIds : null
+  const includeSubcollections = resolveCollectionScope(collectionScopes, selectedWorkGroup?.id)
+  const nestedCollectionCount = selectedWorkGroup ? Math.max(0, subtreeGroupIds(scopedWorkGroups, selectedWorkGroup.id).size - 1) : 0
+  const countScopePosts = (ids: string[] | null) => (ids ?? []).filter(id => allPosts.some(post => post.id === id && post.status !== 'archived' && (!selectedWorkGroup?.space || post.project === selectedWorkGroup.space) && postMatchesQuery(post, query))).length
+  const directPostCount = countScopePosts(selectedDirectPostIds)
+  const subtreePostCount = countScopePosts(selectedSubtreePostIds)
+  const changeIncludeSubcollections = (include: boolean) => {
+    if (selectedWorkGroup) setCollectionScopes(current => persistCollectionScopePreference(current, selectedWorkGroup.id, include))
+  }
   const selectedVisiblePostIds = selectedWorkGroup
     ? includeSubcollections ? selectedSubtreePostIds : selectedDirectPostIds
     : null
@@ -295,8 +302,8 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const restoreArchivedStack = (ids: string[], status: Post['status']) => { void runWithErrorReporting(() => moveWithStacks(ids, status, { groupLabel: 'Restaurar pila' }), 'No se pudo restaurar la pila') }
   return <section className={`workspace board-mode-${boardMode}${pickMode ? ' editor-session-pick-mode' : ''}`}><BoardHeader boardMode={boardMode} changeBoardMode={changeBoardMode} visiblePerColumn={visiblePerColumn} loadMore={() => setVisiblePerColumn(current => Math.min(100, current + 30))} detailLevel={boardCardDetailLevel} changeDetailLevel={changeBoardCardDetailLevel} />
     {pickMode && <div className="editor-session-pick-notice" role="status"><strong>Modo añadir pestañas</strong><span>Haz clic en más publicaciones para sumarlas al editor.</span></div>}
-    {boardMode === 'kanban' && <BoardCollectionNav groups={orderedScopedWorkGroups} posts={collectionNavPosts} selectedWorkGroup={selectedWorkGroup} setActiveWorkGroup={setActiveWorkGroup} openGroupForm={openGroupForm} onDropPosts={dropPostsInCollection} onDropPostsUnassigned={dropPostsUnassigned} onEditGroup={group => openGroupForm(group)} onColor={changeCollectionColor} onGroupAction={(type, group) => setPendingGroupAction({ type, group })} groupUncompressedMediaCount={groupUncompressedMediaCount} setPendingMediaCompression={(id, name, mediaCount) => setPendingMediaCompression({ target: 'group', id, name, mediaCount })} restoreGroupMedia={restoreGroupMedia} trailing={<BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={setIncludeSubcollections} />} />}
-    {boardMode !== 'kanban' && <BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={setIncludeSubcollections} />}
+    {boardMode === 'kanban' && <BoardCollectionNav groups={orderedScopedWorkGroups} posts={collectionNavPosts} selectedWorkGroup={selectedWorkGroup} setActiveWorkGroup={setActiveWorkGroup} openGroupForm={openGroupForm} onDropPosts={dropPostsInCollection} onDropPostsUnassigned={dropPostsUnassigned} onEditGroup={group => openGroupForm(group)} onColor={changeCollectionColor} onGroupAction={(type, group) => setPendingGroupAction({ type, group })} groupUncompressedMediaCount={groupUncompressedMediaCount} setPendingMediaCompression={(id, name, mediaCount) => setPendingMediaCompression({ target: 'group', id, name, mediaCount })} restoreGroupMedia={restoreGroupMedia} trailing={<BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={changeIncludeSubcollections} nestedCollectionCount={nestedCollectionCount} directPostCount={directPostCount} subtreePostCount={subtreePostCount} />} />}
+    {boardMode !== 'kanban' && <BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={changeIncludeSubcollections} nestedCollectionCount={nestedCollectionCount} directPostCount={directPostCount} subtreePostCount={subtreePostCount} />}
     {boardMode === 'list' && <BoardListFilters workGroups={scopedWorkGroups} status={listStatus} setStatus={setListStatus} format={listFormat} setFormat={setListFormat} group={listGroup} setGroup={setListGroup} from={listFrom} setFrom={setListFrom} to={listTo} setTo={setListTo} />}
     {mediaCompressionMessage && <p className="work-group-export-message" role="status">{mediaCompressionMessage}</p>}
     {boardMode === 'list' && <BoardListView

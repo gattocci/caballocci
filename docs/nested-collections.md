@@ -5,7 +5,7 @@ Estado: implementado en `feature/10Nov26` (migración `v33`). Resumen de la sem�
 ## Semántica actual (qué esperar)
 
 - **Navegación por niveles (drill-down)**: el tablero muestra un nivel a la vez. Entrar en una colección muestra sus subcolecciones como chips, con breadcrumb `Colecciones › padre › hija` y botón de volver. El mapa conceptual funciona igual.
-- **Publicaciones de la vista = unión del subárbol**: al entrar en una colección ves sus publicaciones y las de todas sus descendientes, sin duplicados. El carril "Sin colección" del kanban solo lista publicaciones sin ninguna membresía (ninguna colección de ningún nivel).
+- **Alcance explícito**: al entrar en una colección con descendientes, el selector «Solo esta / Con subcolecciones» decide qué publicaciones se ven. La preferencia se guarda por colección en `caballocci.collection-scope`; las que aún no tienen preferencia siguen el ajuste global heredado `caballocci.include-subcollections`. El carril "Sin colección" del kanban solo lista publicaciones sin ninguna membresía (ninguna colección de ningún nivel).
 - **Conteos rollup**: el número junto a cada colección suma posts del propio nodo + descendientes (excluyendo archivados y posts archivados). En la sidebar y en los chips.
 - **Archivar** una colección archiva **todo su subárbol**; restaurar revierte todo el subárbol. Eliminar una colección **mueve sus subcolecciones un nivel arriba** (posts se conservan; los posts pierden solo esa membresía).
 - **Reglas de espacio**: anidar colecciones de espacios distintos está rechazado; una colección sin espacio hereda el espacio del padre. Filtro por espacio oculta los subárboles que no matchean (los raíz generales siguen visibles).
