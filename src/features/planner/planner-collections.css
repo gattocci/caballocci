@@ -60,6 +60,15 @@
 .work-group-picker label { color: #9aa69e; font-size: 10px; font-weight: 700; }
 .work-group-picker select { min-width: 220px; height: 32px; padding: 0 8px; border: 1px solid #354139; border-radius: 4px; background: #1a201c; color: #e0e7e2; font-size: 10px; }
 .work-group-toolbar .settings-button { min-height: 32px; height: 32px; display: inline-flex; align-items: center; gap: 5px; font-size: 10px; }
+/* Alcance de una colección con hijas: dos estados explícitos, teñidos con el color de la colección. */
+.board-scope-switch { --scope-color: #d0a64b; height: 32px; border-color: #334038; border-radius: 5px; overflow: hidden; }
+.board-scope-switch button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; background: #171d19; color: #9aa69e; font-size: 10px; font-weight: 600; white-space: nowrap; transition: background .14s ease, color .14s ease; }
+.board-scope-switch button:hover { background: #202822; color: #e1e8e3; }
+.board-scope-switch button[aria-pressed="true"] { background: color-mix(in srgb, var(--scope-color) 22%, #1b221d); color: color-mix(in srgb, var(--scope-color) 55%, #f4f7f4); box-shadow: inset 0 -2px 0 var(--scope-color); }
+.board-scope-switch button[aria-pressed="true"] svg { color: var(--scope-color); }
+.board-scope-switch button:focus-visible { outline: 2px solid var(--scope-color); outline-offset: -2px; }
+.board-scope-switch em { min-width: 17px; padding: 1px 5px; border-radius: 9px; background: #252d28; color: #aeb9b1; font: 9px 'DM Mono', monospace; font-style: normal; text-align: center; }
+.board-scope-switch button[aria-pressed="true"] em { background: color-mix(in srgb, var(--scope-color) 18%, #252d28); color: #f0e2bd; }
 .work-group-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-left: auto; }
 .work-group-toolbar .work-group-delete-button { color: #e3a39b; border-color: #69413d; }
 .work-group-toolbar .work-group-delete-button:hover { background: #30201e; }
