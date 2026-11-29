@@ -143,12 +143,16 @@ contextBridge.exposeInMainWorld('planner', {
   files: { readText: () => ipcRenderer.invoke('files:read-text') },
   clipboard: { write: (text: string, html?: string) => ipcRenderer.invoke('clipboard:write', text, html), readHtml: () => ipcRenderer.invoke('clipboard:read-html'), readText: () => ipcRenderer.invoke('clipboard:read-text') },
   preferences: { sync: (entries: Record<string, string>) => ipcRenderer.invoke('preferences:sync', entries), remove: (key: string) => ipcRenderer.invoke('preferences:remove', key) },
+  notes: {
+    captureQuickNote: (text: string) => ipcRenderer.invoke('notes:quick-capture', text) as Promise<{ ok: true } | { ok: false; message: string }>,
+  },
   system: {
     info: () => ipcRenderer.invoke('system:info'),
     getResourceUsage: () => ipcRenderer.invoke('system:get-resource-usage'),
     chooseOptionalIntegration: () => ipcRenderer.invoke('system:choose-optional-integration'),
     chooseOptionalIntegrationIcon: () => ipcRenderer.invoke('system:choose-optional-integration-icon'),
     launchOptionalIntegration: (integrationId: string, filePath: string) => ipcRenderer.invoke('system:launch-optional-integration', integrationId, filePath),
+    revealOptionalIntegration: (filePath: string) => ipcRenderer.invoke('system:reveal-optional-integration', filePath) as Promise<{ ok: true; missing: false } | { ok: false; missing: true }>,
     stopOptionalIntegration: (integrationId: string) => ipcRenderer.invoke('system:stop-optional-integration', integrationId),
     getOptionalIntegrationStatuses: () => ipcRenderer.invoke('system:get-optional-integration-statuses'),
     onOptionalIntegrationStatusChange: (listener: (statuses: OptionalIntegrationStatus[]) => void) => {
@@ -190,7 +194,11 @@ contextBridge.exposeInMainWorld('planner', {
       ipcRenderer.on('planner:quick-note-created', handler)
       return () => ipcRenderer.removeListener('planner:quick-note-created', handler)
     },
+    onQuickNoteRequested: (listener: () => void) => {
+      const handler = () => listener()
+      ipcRenderer.on('planner:quick-note-request', handler)
+      return () => ipcRenderer.removeListener('planner:quick-note-request', handler)
+    },
     openQuickNote: () => ipcRenderer.invoke('quicknote:open'),
   },
-  revealOptionalIntegration: (filePath: string) => ipcRenderer.invoke('system:reveal-optional-integration', filePath) as Promise<{ ok: true; missing: false } | { ok: false; missing: true }>,
 })
