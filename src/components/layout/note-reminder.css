@@ -36,7 +36,7 @@
 .note-reminder header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 7px;
 }
 
@@ -45,6 +45,13 @@
   font-size: 9px;
   font-weight: 750;
   letter-spacing: 1.1px;
+}
+
+.note-reminder header small {
+  flex: 1;
+  color: #c4b88f;
+  font-size: 9px;
+  white-space: nowrap;
 }
 
 .note-reminder header .icon-button {
@@ -77,6 +84,9 @@
   line-height: 1.4;
 }
 
+.note-reminder-hint.is-saved { color: #9fc9ac; }
+.note-reminder-hint.is-error { color: #e99a8d; }
+
 .note-reminder footer {
   display: flex;
   align-items: center;
@@ -105,4 +115,9 @@
 .note-reminder .save-button {
   min-height: 28px;
   height: 28px;
+}
+
+.note-reminder .save-button:disabled {
+  opacity: .5;
+  cursor: default;
 }

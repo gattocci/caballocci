@@ -5,34 +5,35 @@ import {
   NOTE_REMINDER_INTERVAL_MS,
   NOTE_REMINDER_NOTE_KEY,
   NOTE_REMINDER_SHOWN_KEY,
+  clearLegacyTemporaryNote,
   ignoreReminderThisSession,
   markReminderShown,
   readIgnoredThisSession,
+  readLegacyTemporaryNote,
   readReminderShownAt,
-  readTemporaryNote,
   reminderShouldShow,
-  writeTemporaryNote,
 } from '../../src/shared/note-reminder.ts'
 import { installStorageMocks } from '../helpers/storage.mts'
 
-test('la nota temporal arranca vacía y sobrevive a una escritura', t => {
+test('la nota heredada se lee y se limpia después de migrarla', t => {
   const { local } = installStorageMocks(t)
   const note = { text: 'Comprar leche', writtenAt: '2026-11-20T10:00:00.000Z' }
 
-  assert.deepEqual(readTemporaryNote(), { text: '', writtenAt: null })
-  writeTemporaryNote(note)
-  assert.deepEqual(readTemporaryNote(), note)
-  assert.equal(local.getItem(NOTE_REMINDER_NOTE_KEY), JSON.stringify(note))
+  local.setItem(NOTE_REMINDER_NOTE_KEY, JSON.stringify(note))
+  assert.deepEqual(readLegacyTemporaryNote(), note)
+  clearLegacyTemporaryNote()
+  assert.equal(local.getItem(NOTE_REMINDER_NOTE_KEY), null)
+  assert.deepEqual(readLegacyTemporaryNote(), { text: '', writtenAt: null })
 })
 
 test('los datos corruptos o con tipos inesperados se descartan', t => {
   const { local } = installStorageMocks(t)
 
   local.setItem(NOTE_REMINDER_NOTE_KEY, '{roto')
-  assert.deepEqual(readTemporaryNote(), { text: '', writtenAt: null })
+  assert.deepEqual(readLegacyTemporaryNote(), { text: '', writtenAt: null })
 
   local.setItem(NOTE_REMINDER_NOTE_KEY, JSON.stringify({ text: 42, writtenAt: 'no-fecha' }))
-  assert.deepEqual(readTemporaryNote(), { text: '', writtenAt: null })
+  assert.deepEqual(readLegacyTemporaryNote(), { text: '', writtenAt: null })
 
   local.setItem(NOTE_REMINDER_SHOWN_KEY, '"no-fecha"')
   assert.equal(readReminderShownAt(), null)
@@ -66,12 +67,13 @@ test('un almacenamiento bloqueado no rompe las preferencias opcionales', t => {
     value: {
       getItem: () => { throw new Error('bloqueado') },
       setItem: () => { throw new Error('bloqueado') },
+      removeItem: () => { throw new Error('bloqueado') },
     },
     configurable: true,
     writable: true,
   })
 
-  assert.doesNotThrow(() => writeTemporaryNote({ text: 'x', writtenAt: null }))
+  assert.doesNotThrow(() => clearLegacyTemporaryNote())
   assert.doesNotThrow(() => markReminderShown())
-  assert.deepEqual(readTemporaryNote(), { text: '', writtenAt: null })
+  assert.deepEqual(readLegacyTemporaryNote(), { text: '', writtenAt: null })
 })

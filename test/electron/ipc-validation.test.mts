@@ -13,6 +13,7 @@ import {
   validateLimit,
   validateNoArguments,
   validatePostInput,
+  validateQuickNoteText,
   validateSourceInput,
   validateThreshold,
   validateWorkGroupInput,
@@ -177,6 +178,13 @@ test('el portapapeles acepta texto y HTML opcional, pero no argumentos sueltos',
   rejectsField(() => validateClipboardWrite([]), 'count')
   rejectsField(() => validateClipboardWrite(['a', 'b', 'c']), 'count')
   rejectsField(() => validateClipboardWrite([42]), 'text')
+})
+
+test('la nota rápida exige texto no vacío y limita su longitud', () => {
+  assert.equal(validateQuickNoteText('  Comprar leche  '), '  Comprar leche  ')
+  rejectsField(() => validateQuickNoteText('   '), 'quickNote.text')
+  rejectsField(() => validateQuickNoteText(42), 'quickNote.text')
+  rejectsField(() => validateQuickNoteText('x'.repeat(20_001)), 'quickNote.text')
 })
 
 test('los grupos de trabajo validan color, espacio y listas de posts', () => {

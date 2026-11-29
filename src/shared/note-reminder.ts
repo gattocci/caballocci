@@ -1,4 +1,4 @@
-/** Recordador de notas temporales: cadencia de 24 h y nota persistente como preferencia. */
+/** Recordatorio inline de notas: cadencia de 24 h y migración de la nota temporal heredada. */
 
 export const NOTE_REMINDER_NOTE_KEY = 'caballocci.note-reminder-note'
 export const NOTE_REMINDER_SHOWN_KEY = 'caballocci.note-reminder-shown-at'
@@ -11,7 +11,7 @@ function readJson(key: string): unknown {
   try { return JSON.parse(localStorage.getItem(key) || 'null') } catch { return null }
 }
 
-export function readTemporaryNote(): TemporaryNote {
+export function readLegacyTemporaryNote(): TemporaryNote {
   const stored = readJson(NOTE_REMINDER_NOTE_KEY)
   if (!stored || typeof stored !== 'object') return { text: '', writtenAt: null }
   const { text, writtenAt } = stored as Record<string, unknown>
@@ -19,8 +19,8 @@ export function readTemporaryNote(): TemporaryNote {
   return { text: typeof text === 'string' ? text : '', writtenAt: validDate ? writtenAt as string : null }
 }
 
-export function writeTemporaryNote(note: TemporaryNote) {
-  try { localStorage.setItem(NOTE_REMINDER_NOTE_KEY, JSON.stringify(note)) } catch { /* La nota es una preferencia opcional. */ }
+export function clearLegacyTemporaryNote() {
+  try { localStorage.removeItem(NOTE_REMINDER_NOTE_KEY) } catch { /* La nota heredada es opcional. */ }
 }
 
 export function readReminderShownAt(): string | null {

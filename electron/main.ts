@@ -14,7 +14,7 @@ import { registerMobileSyncIpcHandlers } from './mobile-sync-ipc-handlers'
 import { registerMediaIpcHandlers } from './media-ipc-handlers'
 import { registerConceptMapIpcHandlers } from './concept-map-ipc-handlers'
 import { registerPostsIpcHandlers } from './posts-ipc-handlers'
-import { validateArgumentCount, validateClipboardWrite, validateId, validateNoArguments } from './ipc-validation'
+import { validateArgumentCount, validateClipboardWrite, validateId, validateNoArguments, validateQuickNoteText } from './ipc-validation'
 import { UpdateManager } from './updater'
 import { createStartupSplashWindow } from './splash'
 
@@ -94,27 +94,30 @@ const quickNoteWindowHtml = `<!doctype html>
 <style>
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 100%; height: 100%; }
-body { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #2d3730; background: #101311; color: #e8eee9; font-family: 'Segoe UI', system-ui, sans-serif; }
-header { display: flex; align-items: center; justify-content: space-between; -webkit-app-region: drag; user-select: none; }
-header span { color: #d0a64b; font: 600 10px 'DM Mono', ui-monospace, monospace; letter-spacing: .22em; }
-header small { color: #8d988f; font-size: 10px; }
-textarea { flex: 1; padding: 12px; border: 1px solid #2d3730; border-radius: 8px; background: #171d19; color: inherit; font: 13px/1.5 'Segoe UI', system-ui, sans-serif; outline: none; resize: none; }
+body { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #8a6d2f; background: #2b2518; color: #f2e6c8; font-family: 'Segoe UI', system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 8px; -webkit-app-region: drag; user-select: none; }
+header span { color: #f0d38a; font: 750 10px 'DM Mono', ui-monospace, monospace; letter-spacing: 1.1px; }
+header small { flex: 1; color: #c4b88f; font-size: 9px; }
+header .close { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #cfbd8e; font-size: 14px; line-height: 1; -webkit-app-region: no-drag; }
+header .close:hover { background: #3a3120; color: #f6ecd2; }
+textarea { flex: 1; padding: 9px; border: 1px solid #6d5b30; border-radius: 4px; background: #1f1b13; color: #f6ecd2; font: 11px/1.5 'Segoe UI', system-ui, sans-serif; outline: none; resize: none; }
 textarea:focus { border-color: #d0a64b; }
-#status { min-height: 12px; margin: 0; color: #9fc9ac; font-size: 10px; }
+#status { min-height: 12px; margin: 0; color: #c4b88f; font-size: 9px; }
 footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-footer span { color: #77837a; font-size: 10px; }
-button { border: 0; border-radius: 6px; padding: 8px 16px; background: #ef6548; color: #181510; font: 700 11px 'Segoe UI', sans-serif; cursor: pointer; }
+footer span { color: #c4b88f; font-size: 9px; }
+button { border: 0; border-radius: 4px; padding: 8px 12px; background: #ef6548; color: #fff; font: 700 11px 'Segoe UI', sans-serif; cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
-<header><span>NOTA RÁPIDA</span><small>Bandeja de ideas</small></header>
-<textarea id="note" placeholder="Escribe la nota…" autofocus></textarea>
+<header><span>NOTA RÁPIDA</span><small>Se guarda en Ideas</small><button id="close" class="close" type="button" aria-label="Cerrar">×</button></header>
+<textarea id="note" placeholder="Escribí lo que no querés olvidar…" autofocus></textarea>
 <p id="status" aria-live="polite"></p>
-<footer><span>Esc descarta · Ctrl+Enter guarda</span><button id="save" type="button">Guardar</button></footer>
+<footer><span>Ctrl+Enter guarda · Esc descarta</span><button id="save" type="button">Guardar en Ideas</button></footer>
 <script>
 var ta = document.getElementById('note');
 var saveBtn = document.getElementById('save');
+var closeBtn = document.getElementById('close');
 var status = document.getElementById('status');
 ta.focus();
 window.addEventListener('keydown', function (event) {
@@ -122,6 +125,7 @@ window.addEventListener('keydown', function (event) {
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); save(); }
 });
 saveBtn.addEventListener('click', save);
+closeBtn.addEventListener('click', function () { window.quickNote.close(); });
 function save() {
   var text = ta.value.trim();
   if (!text) { window.quickNote.close(); return; }
@@ -149,13 +153,22 @@ function openQuickNote() {
   }
   const window = new BrowserWindow({
     width: 460, height: 300, center: true, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    skipTaskbar: true, alwaysOnTop: true, frame: false, title: 'Nota rápida', backgroundColor: '#101311',
+    skipTaskbar: true, alwaysOnTop: true, frame: false, title: 'Nota rápida', backgroundColor: '#2b2518',
     webPreferences: { preload: path.join(__dirname, 'quicknote-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
   window.setAlwaysOnTop(true, 'floating')
   quickNoteWindow = window
   window.once('closed', () => { quickNoteWindow = null })
   void window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(quickNoteWindowHtml)}`)
+}
+
+function openQuickNoteInAppOrWindow() {
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized()) {
+    mainWindow.focus()
+    mainWindow.webContents.send('planner:quick-note-request')
+    return
+  }
+  openQuickNote()
 }
 
 function assertQuickNoteSender(event: IpcMainInvokeEvent) {
@@ -166,25 +179,32 @@ function assertQuickNoteSender(event: IpcMainInvokeEvent) {
   }
 }
 
+type QuickNoteCaptureResult = { ok: true } | { ok: false; message: string }
+
+function captureQuickNote(value: unknown): QuickNoteCaptureResult {
+  let trimmed: string
+  try {
+    trimmed = validateQuickNoteText(value).trim()
+  } catch {
+    return { ok: false as const, message: 'La nota debe tener entre 1 y 20 000 caracteres.' }
+  }
+  const firstLine = trimmed.split('\n')[0]
+  const title = firstLine.length > 120 ? `${firstLine.slice(0, 117)}…` : firstLine
+  try {
+    database.saveIdea({ id: crypto.randomUUID(), space: 'Mi contenido', title, body: trimmed, tags: ['nota-rápida'], status: 'inbox', priority: 'normal', sourceName: 'Nota rápida' })
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('planner:quick-note-created')
+    return { ok: true as const }
+  } catch (error) {
+    console.error('No se pudo guardar la nota rápida:', error)
+    return { ok: false as const, message: 'No se pudo guardar la nota. Revisa la consola para más detalles.' }
+  }
+}
+
 function registerQuickNoteIpcHandlers() {
   ipcMain.handle('quicknote:capture', (event, ...args: unknown[]) => {
     assertQuickNoteSender(event)
-    if (args.length !== 1) throw new TypeError('quicknote:capture admite exactamente un argumento')
-    const text = args[0]
-    if (typeof text !== 'string') return { ok: false as const, message: 'La nota debe ser texto.' }
-    const trimmed = text.trim()
-    if (!trimmed) return { ok: false as const, message: 'La nota está vacía.' }
-    if (trimmed.length > 20_000) return { ok: false as const, message: 'La nota es demasiado larga (máximo 20 000 caracteres).' }
-    const firstLine = trimmed.split('\n')[0]
-    const title = firstLine.length > 120 ? `${firstLine.slice(0, 117)}…` : firstLine
-    try {
-      database.saveIdea({ id: crypto.randomUUID(), space: 'Mi contenido', title, body: trimmed, tags: ['nota-rápida'], status: 'inbox', priority: 'normal', sourceName: 'Nota rápida' })
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('planner:quick-note-created')
-      return { ok: true as const }
-    } catch (error) {
-      console.error('No se pudo guardar la nota rápida:', error)
-      return { ok: false as const, message: 'No se pudo guardar la nota. Revisa la consola para más detalles.' }
-    }
+    validateArgumentCount(args, 1)
+    return captureQuickNote(args[0])
   })
   ipcMain.on('quicknote:close-self', event => {
     assertQuickNoteSender(event)
@@ -195,6 +215,10 @@ function registerQuickNoteIpcHandlers() {
       throw new Error('Solicitud IPC rechazada')
     }
     openQuickNote()
+  })
+  handle('notes:quick-capture', args => {
+    validateArgumentCount(args, 1)
+    return captureQuickNote(args[0])
   })
 }
 
@@ -1021,7 +1045,7 @@ function startCaballocci() {
   try { createTray() } catch (error) { console.error('No se pudo crear el icono de bandeja:', error) }
   registerQuickNoteIpcHandlers()
   try {
-    if (!globalShortcut.register('CommandOrControl+Alt+N', () => openQuickNote())) {
+    if (!globalShortcut.register('CommandOrControl+Alt+N', () => openQuickNoteInAppOrWindow())) {
       console.warn('No se pudo registrar el atajo global Ctrl+Alt+N: ¿lo está usando otra aplicación?')
     }
   } catch (error) { console.error('No se pudo registrar el atajo global Ctrl+Alt+N:', error) }

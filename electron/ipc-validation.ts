@@ -432,6 +432,10 @@ export function validateClipboardText(value: unknown) {
   return text(value, 'text', 200_000)
 }
 
+export function validateQuickNoteText(value: unknown) {
+  return text(value, 'quickNote.text', 20_000, false)
+}
+
 /** Texto plano obligatorio; HTML opcional (transporta el manifiesto semántico). */
 export interface ClipboardWriteRequest {
   text: string

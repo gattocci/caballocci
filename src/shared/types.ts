@@ -352,6 +352,8 @@ export interface ContentTypeTemplate { id: string; contentType: string; fields: 
 export interface ExportColumn { header: string; source: string; order: number }
 export interface ExportProfile { id: string; name: string; appliesToContentType: string; columns: ExportColumn[]; createdAt: string; updatedAt: string }
 
+export type QuickNoteCaptureResult = { ok: true } | { ok: false; message: string }
+
 export interface ElectronAPI {
   mobileSync: {
     folder(): Promise<string | null>
@@ -456,6 +458,7 @@ export interface ElectronAPI {
   media: { previewCsvBatch(): Promise<{ token: string; csvName: string; folderName: string; layout: 'posts-in-rows' | 'posts-in-columns'; matches: Array<{ postId: string; project: string; code: string; name: string; targetName: string; isCover: boolean; title: string; columnHeader: string; referenceText: string }>; coverCandidates: Array<{ postId: string; project: string; code: string; name: string; targetName: string; isCover: boolean; title: string; columnHeader: string; referenceText: string }>; unmatched: string[] } | null>; applyCsvBatch(token: string, confirmCovers: boolean): Promise<{ files: number; posts: number }>; cancelCsvBatch(token: string): Promise<void>; list(): Promise<MediaAsset[]>; listForPosts(targets: Array<{ id: string; project: string }>): Promise<{ library: MediaAsset[]; attached: Record<string, MediaAsset[]>; usages: Record<string, Array<{ postId: string; title: string }>> }>; copyToPost(postId: string, project: string, assetIds: string[]): Promise<MediaAsset[]>; duplicatePostAsset(postId: string, project: string, assetId: string): Promise<MediaAsset>; deletePostAsset(postId: string, project: string, assetId: string): Promise<void>; choose(mode: 'copy' | 'reference', postId?: string, project?: string): Promise<MediaAsset[]>; scanPostFolder(postId: string, project?: string): Promise<MediaAsset[]>; organizePost(postId: string, project: string, assetIds: string[], groupName: string, renameFrom?: string): Promise<void>; reveal(id: string): Promise<void>; openFolder(postId?: string, project?: string): Promise<void>; phoneExportFolder(): Promise<string | null>; exportToPhone(postId: string, options?: { chooseFolder?: boolean }): Promise<PhoneExportResult | null>; imageUrl(id: string): string }
   clipboard: { write(text: string, html?: string): Promise<void>; readHtml(): Promise<string>; readText(): Promise<string> }
   preferences: { sync(entries: Record<string, string>): Promise<Record<string, string>>; remove(key: string): Promise<void> }
+  notes: { captureQuickNote(text: string): Promise<QuickNoteCaptureResult> }
   files: { readText(): Promise<{ name: string; path: string; text: string } | null> }
   system: {
     info(): Promise<SystemInfo>
@@ -490,6 +493,7 @@ export interface ElectronAPI {
     openQuickNote(): Promise<void>
     onCloseWarning(listener: () => void): () => void
     onQuickNoteCreated(listener: () => void): () => void
+    onQuickNoteRequested(listener: () => void): () => void
   }
 }
 
