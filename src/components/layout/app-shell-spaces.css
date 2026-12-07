@@ -7,8 +7,66 @@
 .update-indicator.error { border-color: #77433d; color: #ef9b8c; }
 .update-indicator progress { width: 42px; height: 5px; accent-color: var(--accent); }
 
-.sidebar { min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #404842 #111512; }
-.sidebar nav, .side-section, .sidebar-bottom { flex: none; }
+.sidebar { min-height: 0; overflow: hidden; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #404842 #111512; }
+.sidebar nav, .sidebar-bottom { flex: none; }
+
+/* El contexto del espacio queda fijo y las dos listas se reparten el alto.
+   Al pasar el mouse, cada lista se despliega como un panel por encima del
+   contexto: se ven muchas opciones de una vez sin perder el contexto. */
+.side-section {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(72px, 1fr) auto minmax(54px, 0.55fr);
+}
+.side-list-slot { position: relative; min-height: 0; }
+/* Fijamos las filas: sin espacio activo no se renderiza el contexto y las
+   colecciones deben seguir ocupando su fila, no la del contexto. */
+.side-section > p { grid-row: 1; }
+.side-spaces-slot { grid-row: 2; }
+.space-context { grid-row: 3; }
+.side-collections-slot { grid-row: 4; }
+.side-spaces-list,
+.side-collections {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #6d5b30 #171310;
+  transition: border-color .13s ease-out, box-shadow .13s ease-out;
+}
+.side-collections { top: auto; bottom: 0; }
+.side-spaces-slot.expanded,
+.side-collections-slot.expanded { z-index: 40; }
+.side-list-slot.expanded > .side-spaces-list,
+.side-list-slot.expanded > .side-collections {
+  height: auto;
+  max-height: min(52vh, 470px);
+  border-color: #4a4230;
+  background: #111512;
+  box-shadow: 0 16px 40px #000c;
+}
+.space-context { flex: none; }
+
+/* En ventanas bajas el sidebar se compacta para que las listas conserven
+   altura útil y el contexto siga completo. */
+@media (max-height: 860px) {
+  .brand { height: 48px; padding-bottom: 8px; }
+  .sidebar nav { gap: 2px; }
+  .sidebar nav button, .space, .add-space { height: 36px; }
+  .side-section { margin-top: 12px; padding-top: 10px; }
+  .space-context { margin-top: 9px; padding: 9px; gap: 8px; }
+  .space-context textarea { min-height: 62px; }
+  .space-folder-hint { display: none; }
+}
 
 .space-row {
   position: relative;
@@ -136,3 +194,8 @@
 .remove-space-options { display: flex; justify-content: flex-end; gap: 8px; }
 .danger-action { height: 36px; padding: 0 13px; border: 1px solid #7c3d32; border-radius: 4px; background: #41221d; color: #ffab98; font-size: 10px; cursor: pointer; }
 .danger-action:hover { background: #562a23; }
+
+@media (max-width: 820px) {
+  /* En modo compacto la sección de espacios se oculta por completo (igual que antes). */
+  .side-section { display: none; }
+}
