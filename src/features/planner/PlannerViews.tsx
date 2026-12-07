@@ -318,6 +318,7 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
       pickedPostIds={pickedPostIds}
       query={query}
       listSort={listSort}
+      listSortDirection={listSortDirection}
       setListSort={setListSort}
       setListSortDirection={setListSortDirection}
       listPage={listPage}
@@ -334,6 +335,12 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
       onSchedule={bulkSchedule}
       onClearSchedule={bulkClearSchedule}
       onFormat={(ids, contentType) => bulkFormat(contentType, ids)}
+      onColor={changePostCardColor}
+      onStatus={changeBoardPostStatus}
+      mobilePublicationState={mobilePublicationState}
+      includeArchived={listIncludeArchived}
+      archivedCount={archivedPosts.length}
+      statusFilter={listStatus}
     />}
     {boardMode === 'calendar' && <BoardCalendarView posts={posts} select={id => { if (!id || !onPickPost?.(id)) select(id) }} onScheduleDrop={scheduleDroppedPost} pickedPostIds={pickedPostIds} />}
     <BoardWorkGroupDialogs selectedCount={selected.size} allPosts={allPosts} groupFormOpen={groupFormOpen} setGroupFormOpen={setGroupFormOpen} editingGroupId={editingGroupId} formParentName={formParentName} pendingGroupChildCount={pendingGroupChildCount} groupName={groupName} setGroupName={setGroupName} groupDescription={groupDescription} setGroupDescription={setGroupDescription} savingGroup={savingGroup} submitGroupForm={submitGroupForm} pendingGroupAction={pendingGroupAction} setPendingGroupAction={setPendingGroupAction} groupDeleteMode={groupDeleteMode} setGroupDeleteMode={setGroupDeleteMode} groupPostsToDelete={groupPostsToDelete} setGroupPostsToDelete={setGroupPostsToDelete} workingOnGroup={workingOnGroup} confirmGroupAction={confirmGroupAction} pendingMediaCompression={pendingMediaCompression} setPendingMediaCompression={setPendingMediaCompression} confirmMediaCompression={confirmMediaCompression} />

@@ -12,7 +12,7 @@ const EDGE = 56
 const MAX_SCROLL_SPEED = 24
 
 /** Elementos sobre los que NO se inicia una selección por área. */
-const BLOCKING = 'button,input,select,textarea,a,[contenteditable="true"],.board-status-heading label,.board-lane-band button,.board-lane-order,.board-lane-toggle'
+const BLOCKING = 'button,input,select,textarea,a,[contenteditable="true"],.board-status-heading label,.board-lane-band button,.board-lane-order,.board-lane-toggle,.board-list-stage'
 
 /**
  * Superposiciones y huecos marcados como ajenos a la superficie.
