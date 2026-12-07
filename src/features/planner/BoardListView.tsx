@@ -172,6 +172,8 @@ export function BoardListView({
     pageIds.forEach(id => allPageSelected ? next.delete(id) : next.add(id))
     setSelected([...next])
   }
+  const allListSelected = totalListPosts > 0 && listPosts.every(post => selected.has(post.id))
+  const selectAllListPosts = () => setSelected(Array.from(new Set([...selected, ...listPosts.map(post => post.id)])))
 
   const focusRow = (row: HTMLTableRowElement, delta: number) => {
     const rows = Array.from(row.parentElement?.querySelectorAll<HTMLTableRowElement>('tr[data-area-select-id]') ?? [])
@@ -298,6 +300,7 @@ export function BoardListView({
               {[25, 50, 75, 100].map(size => <option key={size} value={size}>{size}</option>)}
             </select>
           </label>
+          <button type="button" className="settings-button" disabled={allListSelected} title="Seleccionar todo el resultado, no solo esta página" onClick={selectAllListPosts}>Seleccionar todo ({totalListPosts})</button>
           <button type="button" className="settings-button board-list-density-toggle" title={density === 'compact' ? 'Usar filas cómodas' : 'Usar filas compactas'} aria-pressed={density === 'compact'} onClick={changeDensity}>{density === 'compact' ? <Rows4 size={13} /> : <Rows3 size={13} />}{density === 'compact' ? 'Cómoda' : 'Compacta'}</button>
           <button type="button" className="settings-button" disabled={safeListPage === 0} onClick={() => setListPage(Math.max(0, safeListPage - 1))}>Anterior</button>
           <button type="button" className="settings-button" disabled={safeListPage + 1 >= listPageCount} onClick={() => setListPage(Math.min(listPageCount - 1, safeListPage + 1))}>Siguiente</button>
