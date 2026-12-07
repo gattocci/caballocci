@@ -310,6 +310,10 @@ export function BoardListView({
       const hasDateMarks = actionIds.some(id => dateMarks[id])
       const canArchive = actionIds.some(id => listPosts.find(post => post.id === id)?.status !== 'archived')
       const close = closeContext
+      const applyColor = (color: string) => {
+        actionIds.forEach(id => { const target = listPosts.find(post => post.id === id); if (target) onColor(target, color) })
+        close()
+      }
       return <BoardContextMenu x={context.x} y={context.y} label={`Acciones para ${context.post.title || 'publicación'}`}>
         <BoardContextSelectionActions
           count={actionIds.length}
@@ -339,8 +343,8 @@ export function BoardListView({
         </div>}
         <button type="button" role="menuitem" aria-expanded={showColors} onClick={() => setShowColors(value => !value)}><span className={`board-context-color-icon${isDefaultPostColor(context.post.color) ? ' is-default' : ''}`} style={{ backgroundColor: isDefaultPostColor(context.post.color) ? 'transparent' : context.post.color }} />Color…</button>
         {showColors && <div className="board-context-color-options" role="group" aria-label="Colores de tarjeta">
-          {postColors.map(color => <button type="button" key={color.value} aria-label={color.label} title={color.label} aria-pressed={context.post.color === color.value} style={{ backgroundColor: color.value }} onClick={() => { onColor(context.post, color.value); close() }} />)}
-          <button type="button" className="board-context-color-reset" aria-pressed={isDefaultPostColor(context.post.color)} onClick={() => { onColor(context.post, DEFAULT_POST_COLOR); close() }}><i aria-hidden="true" />Sin color</button>
+          {postColors.map(color => <button type="button" key={color.value} aria-label={color.label} title={color.label} aria-pressed={context.post.color === color.value} style={{ backgroundColor: color.value }} onClick={() => applyColor(color.value)} />)}
+          <button type="button" className="board-context-color-reset" aria-pressed={isDefaultPostColor(context.post.color)} onClick={() => applyColor(DEFAULT_POST_COLOR)}><i aria-hidden="true" />Sin color</button>
         </div>}
         <BoardContextSeparator />
         <BoardContextSubmenu label="Portapapeles…" icon={<ClipboardCopy size={14} />} ariaLabel="Portapapeles">
