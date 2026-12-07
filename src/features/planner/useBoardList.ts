@@ -14,6 +14,7 @@ type BoardListOptions = {
   sort: BoardListSort
   direction: 'asc' | 'desc'
   page: number
+  includeArchived?: boolean
   pageSize?: number
 }
 
@@ -25,8 +26,13 @@ function sortValue(post: Post, sort: BoardListSort, workGroups: WorkGroup[]) {
   return post.scheduledAt || '9999'
 }
 
-export function useBoardList({ posts, workGroups, status, format, group, from, to, sort, direction, page, pageSize = 75 }: BoardListOptions) {
+export function useBoardList({ posts, workGroups, status, format, group, from, to, sort, direction, page, includeArchived = false, pageSize = 75 }: BoardListOptions) {
+  // Las archivadas quedan fuera salvo que se pidan explícitamente o que el
+  // filtro de etapa sea justamente "Archivado". Así la lista no se llena de
+  // filas históricas como pasaba con el tablero kanban.
+  const showArchived = includeArchived || status === 'archived'
   const listPosts = useMemo(() => posts.filter(post =>
+    (showArchived || post.status !== 'archived') &&
     (!status || post.status === status) &&
     (!format || post.contentType === format) &&
     (!group || workGroups.some(item => item.id === group && item.postIds.includes(post.id))) &&
@@ -36,8 +42,10 @@ export function useBoardList({ posts, workGroups, status, format, group, from, t
     const left = sortValue(a, sort, workGroups)
     const right = sortValue(b, sort, workGroups)
     const compared = left < right ? -1 : left > right ? 1 : 0
-    return compared * (direction === 'asc' ? 1 : -1)
-  }), [posts, status, format, group, from, to, sort, direction, workGroups])
+    // Desempate estable por título: sin él, dos publicaciones con la misma
+    // fecha o etapa cambian de orden entre renders.
+    return (compared || a.title.localeCompare(b.title, 'es')) * (direction === 'asc' ? 1 : -1)
+  }), [posts, status, format, group, from, to, sort, direction, workGroups, showArchived])
 
   const pageCount = Math.max(1, Math.ceil(listPosts.length / pageSize))
   return {

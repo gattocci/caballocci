@@ -46,12 +46,13 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const [listGroup, setListGroup] = useState('')
   const [listFrom, setListFrom] = useState('')
   const [listTo, setListTo] = useState('')
+  const [listIncludeArchived, setListIncludeArchived] = useState(false)
   const [listSort, setListSort] = useState<'title' | 'status' | 'format' | 'collection' | 'date'>('date')
   const [listSortDirection, setListSortDirection] = useState<'asc' | 'desc'>('asc')
   const [listPage, setListPage] = useState(0)
   const [collectionScopes, setCollectionScopes] = useState(() => readCollectionScopePreferences())
   useEffect(() => { setListGroup(''); setListPage(0) }, [activeSpace, selectedWorkGroupId])
-  const boardSelection = useBoardSelection({ allPosts, query, activeSpace, selectedWorkGroupId, listFilterKey: [listStatus, listFormat, listGroup, listFrom, listTo].join('|'), setListPage, moveWithStacks })
+  const boardSelection = useBoardSelection({ allPosts, query, activeSpace, selectedWorkGroupId, listFilterKey: [listStatus, listFormat, listGroup, listFrom, listTo, listIncludeArchived].join('|'), setListPage, moveWithStacks })
   const {
     selected, toggle, clear, toggleStatusSelection,
     bulkScheduleAt, setBulkScheduleAt, bulkScheduleWarning, setBulkScheduleWarning,
@@ -225,7 +226,7 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
     ? { ...selectedWorkGroup, postIds: selectedVisiblePostIds ?? [] }
     : selectedWorkGroup
   const { activeGroups, boardLanes, collapsedLanes, toggleLane, reorderLane } = useBoardLanes({ activeSpace, posts: visibleBoardPosts, workGroups: scopedWorkGroups, selectedWorkGroup: lanesSelectedWorkGroup })
-  const { listPosts, listPageCount, visibleListPosts } = useBoardList({ posts, workGroups: scopedWorkGroups, status: listStatus, format: listFormat, group: listGroup, from: listFrom, to: listTo, sort: listSort, direction: listSortDirection, page: listPage })
+  const { listPosts, listPageCount, visibleListPosts } = useBoardList({ posts, workGroups: scopedWorkGroups, status: listStatus, format: listFormat, group: listGroup, from: listFrom, to: listTo, sort: listSort, direction: listSortDirection, page: listPage, includeArchived: listIncludeArchived })
   const archivedPosts = posts.filter(post => post.status === 'archived')
   const compressedPosts = posts.filter(post => post.media.some(asset => asset.compressed))
   const groupUncompressedMediaCount = selectedWorkGroup
@@ -304,7 +305,7 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
     {pickMode && <div className="editor-session-pick-notice" role="status"><strong>Modo añadir pestañas</strong><span>Haz clic en más publicaciones para sumarlas al editor.</span></div>}
     {boardMode === 'kanban' && <BoardCollectionNav groups={orderedScopedWorkGroups} posts={collectionNavPosts} selectedWorkGroup={selectedWorkGroup} setActiveWorkGroup={setActiveWorkGroup} openGroupForm={openGroupForm} onDropPosts={dropPostsInCollection} onDropPostsUnassigned={dropPostsUnassigned} onEditGroup={group => openGroupForm(group)} onColor={changeCollectionColor} onGroupAction={(type, group) => setPendingGroupAction({ type, group })} groupUncompressedMediaCount={groupUncompressedMediaCount} setPendingMediaCompression={(id, name, mediaCount) => setPendingMediaCompression({ target: 'group', id, name, mediaCount })} restoreGroupMedia={restoreGroupMedia} trailing={<BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={changeIncludeSubcollections} nestedCollectionCount={nestedCollectionCount} directPostCount={directPostCount} subtreePostCount={subtreePostCount} />} />}
     {boardMode !== 'kanban' && <BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={changeIncludeSubcollections} nestedCollectionCount={nestedCollectionCount} directPostCount={directPostCount} subtreePostCount={subtreePostCount} />}
-    {boardMode === 'list' && <BoardListFilters workGroups={scopedWorkGroups} status={listStatus} setStatus={setListStatus} format={listFormat} setFormat={setListFormat} group={listGroup} setGroup={setListGroup} from={listFrom} setFrom={setListFrom} to={listTo} setTo={setListTo} />}
+    {boardMode === 'list' && <BoardListFilters workGroups={scopedWorkGroups} status={listStatus} setStatus={setListStatus} format={listFormat} setFormat={setListFormat} group={listGroup} setGroup={setListGroup} from={listFrom} setFrom={setListFrom} to={listTo} setTo={setListTo} archivedCount={archivedPosts.length} includeArchived={listIncludeArchived} setIncludeArchived={setListIncludeArchived} />}
     {mediaCompressionMessage && <p className="work-group-export-message" role="status">{mediaCompressionMessage}</p>}
     {boardMode === 'list' && <BoardListView
       listPosts={listPosts}
