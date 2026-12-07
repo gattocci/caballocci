@@ -92,6 +92,13 @@
 .board-list-collections { display: flex; gap: 4px; overflow: hidden; }
 .board-list-collection { display: inline-block; max-width: 100%; overflow: hidden; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--collection-color) 45%, #354139); border-radius: 999px; background: color-mix(in srgb, var(--collection-color) 14%, transparent); color: color-mix(in srgb, var(--collection-color) 62%, #dce5de); font-size: 8px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .board-list-collection-more { flex: none; border-color: #354139; background: transparent; color: #9aa69e; }
+.board-list-format { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-list-format svg { flex: none; color: #8d988f; }
+.board-list-destinations { display: flex; gap: 4px; overflow: hidden; }
+.board-list-destination { display: inline-block; flex: 0 1 auto; max-width: 45%; overflow: hidden; padding: 2px 7px; border: 1px solid #354039; border-radius: 999px; background: #1a201c; color: #b3c2b8; font-size: 8px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.board-list-destination-more { flex: none; border-style: dashed; color: #9aa69e; }
+.board-list-page-size { display: inline-flex; align-items: center; gap: 6px; color: #929d95; font-size: 10px; white-space: nowrap; }
+.board-list-page-size select { height: 29px; padding: 0 4px; border: 1px solid #354139; border-radius: 4px; background: #171d19; color: #e1e8e3; font-size: 10px; }
 .board-list-date.overdue { color: #e99a8d; }
 .board-list-date.overdue span::after { font-size: 8px; content: ' · vencida'; }
 .board-list-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; color: #929d95; font-size: 10px; }

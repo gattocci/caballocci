@@ -3,7 +3,7 @@ import { type BoardCardDetailLevel } from './BoardCardDecorations'
 import { createPortal } from 'react-dom'
 import { statusMeta } from '../../shared/constants'
 import { BoardLanes } from './BoardLanes'
-import { BoardListView } from './BoardListView'
+import { BoardListView, type BoardListSort } from './BoardListView'
 import { BoardListFilters } from './BoardListFilters'
 import { BoardHeader } from './BoardHeader'
 import { BoardArchivedMedia } from './BoardArchivedMedia'
@@ -28,6 +28,23 @@ import type { MediaAsset, Post, PostInput, PostStatus, WorkGroup } from '../../s
 import './planner.css'
 import { AreaSelectionSurface } from './AreaSelectionSurface'
 
+const BOARD_LIST_PREFS_KEY = 'caballocci.board-list-prefs'
+const BOARD_LIST_SORTS: BoardListSort[] = ['title', 'status', 'format', 'collection', 'date', 'destination']
+const BOARD_LIST_PAGE_SIZES = [25, 50, 75, 100]
+
+type BoardListPrefs = { sort: BoardListSort; direction: 'asc' | 'desc'; includeArchived: boolean; pageSize: number }
+
+function readBoardListPrefs(): Partial<BoardListPrefs> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BOARD_LIST_PREFS_KEY) || '{}') as Partial<BoardListPrefs>
+    return {
+      sort: BOARD_LIST_SORTS.includes(saved.sort as BoardListSort) ? saved.sort : undefined,
+      direction: saved.direction === 'asc' || saved.direction === 'desc' ? saved.direction : undefined,
+      includeArchived: typeof saved.includeArchived === 'boolean' ? saved.includeArchived : undefined,
+      pageSize: BOARD_LIST_PAGE_SIZES.includes(Number(saved.pageSize)) ? Number(saved.pageSize) : undefined,
+    }
+  } catch { return {} }
+}
 
 export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPostIds = new Set<string>(), onCreatePostInStatus }: { onEditSelection(ids: string[]): void; onPickPost?(id: string): boolean; pickMode?: boolean; pickedPostIds?: Set<string>; onCreatePostInStatus?(status: PostStatus): void; }) {
   const { posts: allPosts, workGroups, moveWithStacks, movePostsToSpace, stackPosts, customSpaces, select, save, saveWorkGroup, remove, activeSpace, activeWorkGroupId: selectedWorkGroupId, setActiveWorkGroup, query, setQuery, groupRecentUndoActions } = usePlanner()
@@ -46,12 +63,18 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const [listGroup, setListGroup] = useState('')
   const [listFrom, setListFrom] = useState('')
   const [listTo, setListTo] = useState('')
-  const [listIncludeArchived, setListIncludeArchived] = useState(false)
-  const [listSort, setListSort] = useState<'title' | 'status' | 'format' | 'collection' | 'date'>('date')
-  const [listSortDirection, setListSortDirection] = useState<'asc' | 'desc'>('asc')
+  const savedListPrefs = readBoardListPrefs()
+  const [listIncludeArchived, setListIncludeArchived] = useState(savedListPrefs.includeArchived ?? false)
+  const [listSort, setListSort] = useState<BoardListSort>(savedListPrefs.sort ?? 'date')
+  const [listSortDirection, setListSortDirection] = useState<'asc' | 'desc'>(savedListPrefs.direction ?? 'asc')
+  const [listPageSize, setListPageSize] = useState(savedListPrefs.pageSize ?? 75)
   const [listPage, setListPage] = useState(0)
   const [collectionScopes, setCollectionScopes] = useState(() => readCollectionScopePreferences())
   useEffect(() => { setListGroup(''); setListPage(0) }, [activeSpace, selectedWorkGroupId])
+  useEffect(() => { setListPage(0) }, [query])
+  useEffect(() => {
+    try { localStorage.setItem(BOARD_LIST_PREFS_KEY, JSON.stringify({ sort: listSort, direction: listSortDirection, includeArchived: listIncludeArchived, pageSize: listPageSize } satisfies BoardListPrefs)) } catch { /* Las preferencias son opcionales. */ }
+  }, [listSort, listSortDirection, listIncludeArchived, listPageSize])
   const boardSelection = useBoardSelection({ allPosts, query, activeSpace, selectedWorkGroupId, listFilterKey: [listStatus, listFormat, listGroup, listFrom, listTo, listIncludeArchived].join('|'), setListPage, moveWithStacks })
   const {
     selected, toggle, clear, toggleStatusSelection,
@@ -226,7 +249,7 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
     ? { ...selectedWorkGroup, postIds: selectedVisiblePostIds ?? [] }
     : selectedWorkGroup
   const { activeGroups, boardLanes, collapsedLanes, toggleLane, reorderLane } = useBoardLanes({ activeSpace, posts: visibleBoardPosts, workGroups: scopedWorkGroups, selectedWorkGroup: lanesSelectedWorkGroup })
-  const { listPosts, listPageCount, visibleListPosts } = useBoardList({ posts, workGroups: scopedWorkGroups, status: listStatus, format: listFormat, group: listGroup, from: listFrom, to: listTo, sort: listSort, direction: listSortDirection, page: listPage, includeArchived: listIncludeArchived })
+  const { listPosts, listPageCount, visibleListPosts } = useBoardList({ posts, workGroups: scopedWorkGroups, status: listStatus, format: listFormat, group: listGroup, from: listFrom, to: listTo, sort: listSort, direction: listSortDirection, page: listPage, includeArchived: listIncludeArchived, pageSize: listPageSize })
   const archivedPosts = posts.filter(post => post.status === 'archived')
   const compressedPosts = posts.filter(post => post.media.some(asset => asset.compressed))
   const groupUncompressedMediaCount = selectedWorkGroup
@@ -324,6 +347,8 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
       listPage={listPage}
       setListPage={setListPage}
       listPageCount={listPageCount}
+      listPageSize={listPageSize}
+      setListPageSize={setListPageSize}
       setSelected={boardSelection.set}
       onDuplicate={duplicateBoardPost}
       onDelete={deleteBoardPost}

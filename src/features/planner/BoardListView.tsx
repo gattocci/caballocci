@@ -1,17 +1,21 @@
 import { useEffect, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react'
-import { Archive, ArrowDown, ArrowUp, ArrowUpDown, Copy, FolderOpen, Image as ImageIcon, MoreHorizontal, Rows3, Rows4, Trash2 } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronsRight, ClipboardCopy, Copy, FolderOpen, Image as ImageIcon, MoreHorizontal, Network, Rows3, Rows4, Trash2 } from 'lucide-react'
 import { format, formatDistanceToNow, isPast, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { contentLabels, stages, statusMeta } from '../../shared/constants'
+import { contentLabels, getPlatformMeta, stages, statusMeta } from '../../shared/constants'
 import { DEFAULT_POST_COLOR, isDefaultPostColor, postAccentColor, postColors } from '../../shared/postColors'
 import type { ContentType, Post, PostStatus, WorkGroup } from '../../shared/types'
+import { interestLevelLabels, interestLevelNames, type PostInterestLevel } from '../../shared/post-marks'
+import { withClipboardPayload } from '../../shared/clipboard-payload'
 import { AreaSelectionSurface } from './AreaSelectionSurface'
 import { MobileCardStatus, PostMarks, type MobilePublicationState } from './BoardCardDecorations'
 import { runWithErrorReporting } from '../../app/errors'
 import { usePlanner } from '../../app/store'
-import { BoardContextMenu, BoardContextSelectionActions, BoardContextSeparator } from './BoardContextMenu'
+import { BoardContextMenu, BoardContextSelectionActions, BoardContextSeparator, BoardContextSubmenu } from './BoardContextMenu'
+import { PostCopyDialog } from './PostCopyDialog'
+import { stackContentIcon } from './BoardStacks'
 
-export type BoardListSort = 'title' | 'status' | 'format' | 'collection' | 'date'
+export type BoardListSort = 'title' | 'status' | 'format' | 'collection' | 'date' | 'destination'
 type BoardListSortDirection = 'asc' | 'desc'
 type BoardListDensity = 'compact' | 'comfortable'
 
@@ -32,6 +36,8 @@ type BoardListViewProps = {
   listPage: number
   setListPage: Dispatch<SetStateAction<number>>
   listPageCount: number
+  listPageSize: number
+  setListPageSize: Dispatch<SetStateAction<number>>
   setSelected(ids: string[]): void
   onDuplicate(post: Post): Promise<Post | undefined>
   onDelete(post: Post): void
@@ -72,6 +78,8 @@ export function BoardListView({
   listPage,
   setListPage,
   listPageCount,
+  listPageSize,
+  setListPageSize,
   setSelected,
   onDuplicate,
   onDelete,
@@ -93,6 +101,8 @@ export function BoardListView({
   const [context, setContext] = useState<{ post: Post; x: number; y: number } | null>(null)
   const [showColors, setShowColors] = useState(false)
   const [showStatuses, setShowStatuses] = useState(false)
+  const [showInterest, setShowInterest] = useState(false)
+  const [copyPosts, setCopyPosts] = useState<Post[]>([])
   const [density, setDensity] = useState<BoardListDensity>(readDensity)
   const dateMarks = usePlanner(state => state.postDateMarks)
   const interestLevels = usePlanner(state => state.postInterestLevels)
@@ -106,15 +116,25 @@ export function BoardListView({
     return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', onKeyDown) }
   }, [context])
 
+  // Si los filtros reducen los resultados, la página actual puede quedar fuera
+  // de rango: volvemos a la última página válida en lugar de mostrar la tabla vacía.
+  useEffect(() => {
+    if (listPage > listPageCount - 1) setListPage(Math.max(0, listPageCount - 1))
+  }, [listPage, listPageCount, setListPage])
+
+  const changePageSize = (size: number) => { setListPageSize(size); setListPage(0) }
+
   const closeContext = () => {
     setContext(null)
     setShowColors(false)
     setShowStatuses(false)
+    setShowInterest(false)
   }
 
   const openContext = (post: Post, x: number, y: number) => {
     setShowColors(false)
     setShowStatuses(false)
+    setShowInterest(false)
     setContext({ post, x, y })
   }
 
@@ -138,6 +158,11 @@ export function BoardListView({
     : listSortDirection === 'asc'
       ? <ArrowUp size={11} aria-hidden="true" />
       : <ArrowDown size={11} aria-hidden="true" />
+
+  const totalListPosts = listPosts.length
+  const safeListPage = Math.max(0, Math.min(listPage, listPageCount - 1))
+  const rangeStart = totalListPosts ? safeListPage * listPageSize + 1 : 0
+  const rangeEnd = Math.min(totalListPosts, (safeListPage + 1) * listPageSize)
 
   const pageIds = visibleListPosts.map(post => post.id)
   const allPageSelected = pageIds.length > 0 && pageIds.every(id => selected.has(id))
@@ -201,9 +226,12 @@ export function BoardListView({
         <th aria-sort={ariaSort('format')}><button type="button" onClick={() => changeSort('format')}>Formato {sortMark('format')}</button></th>
         <th aria-sort={ariaSort('collection')}><button type="button" onClick={() => changeSort('collection')}>Colección {sortMark('collection')}</button></th>
         <th aria-sort={ariaSort('date')}><button type="button" onClick={() => changeSort('date')}>Fecha {sortMark('date')}</button></th>
-        <th>Destinos</th>
+        <th aria-sort={ariaSort('destination')}><button type="button" onClick={() => changeSort('destination')}>Destinos {sortMark('destination')}</button></th>
       </tr></thead><tbody>{visibleListPosts.map(post => {
         const memberships = workGroups.filter(group => group.postIds.includes(post.id))
+        const targets = post.distribution?.length
+          ? post.distribution.map(target => target.name)
+          : post.platforms.map(platform => getPlatformMeta(platform).label)
         const scheduled = post.scheduledAt ? parseISO(post.scheduledAt) : null
         const overdue = Boolean(scheduled && isPast(scheduled) && post.status !== 'published' && post.status !== 'archived')
         const customColor = !isDefaultPostColor(post.color)
@@ -254,26 +282,32 @@ export function BoardListView({
               </select>
             </label>
           </td>
-          <td>{contentLabels[post.contentType]}</td>
+          <td><span className="board-list-format">{(() => { const FormatIcon = stackContentIcon(post.contentType); return <><FormatIcon size={12} aria-hidden="true" />{contentLabels[post.contentType]}</> })()}</span></td>
           <td className="board-list-collections">{memberships.length ? <>{memberships.slice(0, 2).map(group => <span className="board-list-collection" key={group.id} title={group.name} style={{ '--collection-color': group.color || '#6b756e' } as CSSProperties}>{group.name}</span>)}{memberships.length > 2 && <span className="board-list-collection board-list-collection-more" title={memberships.slice(2).map(group => group.name).join(', ')}>+{memberships.length - 2}</span>}</> : '—'}</td>
           <td className={overdue ? 'board-list-date overdue' : 'board-list-date'}>
             {scheduled ? <span title={format(scheduled, "d 'de' MMMM 'de' yyyy · HH:mm", { locale: es })}>{formatDistanceToNow(scheduled, { addSuffix: true, locale: es })}</span> : '—'}
           </td>
-          <td title={post.distribution?.length ? post.distribution.map(target => target.name).join(', ') : post.platforms.join(', ')}>{post.distribution?.length ? post.distribution.map(target => target.name).join(', ') : post.platforms.join(', ') || '—'}</td>
+          <td className="board-list-destinations" title={targets.length ? targets.join(', ') : undefined}>{targets.length ? <>{targets.slice(0, 2).map((name, index) => <span className="board-list-destination" key={`${name}-${index}`} title={name}>{name}</span>)}{targets.length > 2 && <span className="board-list-destination board-list-destination-more" title={targets.slice(2).join(', ')}>+{targets.length - 2}</span>}</> : '—'}</td>
         </tr>
       })}</tbody></table></div>
       <div className="board-list-pagination">
-        <span>{listPosts.length} publicaciones · página {listPage + 1} de {listPageCount}</span>
+        <span>{totalListPosts === 0 ? '0' : `${rangeStart}–${rangeEnd}`} de {totalListPosts === 1 ? '1 publicación' : `${totalListPosts} publicaciones`} · página {safeListPage + 1} de {listPageCount}</span>
         <div>
+          <label className="board-list-page-size">Por página
+            <select value={listPageSize} onChange={event => changePageSize(Number(event.target.value))} aria-label="Publicaciones por página">
+              {[25, 50, 75, 100].map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
           <button type="button" className="settings-button board-list-density-toggle" title={density === 'compact' ? 'Usar filas cómodas' : 'Usar filas compactas'} aria-pressed={density === 'compact'} onClick={changeDensity}>{density === 'compact' ? <Rows4 size={13} /> : <Rows3 size={13} />}{density === 'compact' ? 'Cómoda' : 'Compacta'}</button>
-          <button type="button" className="settings-button" disabled={listPage === 0} onClick={() => setListPage(current => current - 1)}>Anterior</button>
-          <button type="button" className="settings-button" disabled={listPage + 1 >= listPageCount} onClick={() => setListPage(current => current + 1)}>Siguiente</button>
+          <button type="button" className="settings-button" disabled={safeListPage === 0} onClick={() => setListPage(Math.max(0, safeListPage - 1))}>Anterior</button>
+          <button type="button" className="settings-button" disabled={safeListPage + 1 >= listPageCount} onClick={() => setListPage(Math.min(listPageCount - 1, safeListPage + 1))}>Siguiente</button>
         </div>
       </div>
     </>}
     {context && (() => {
       const actionIds = selected.has(context.post.id) ? [...selected] : [context.post.id]
       const hasScheduledPosts = actionIds.some(id => listPosts.find(post => post.id === id)?.scheduledAt)
+      const hasDateMarks = actionIds.some(id => dateMarks[id])
       const canArchive = actionIds.some(id => listPosts.find(post => post.id === id)?.status !== 'archived')
       const close = closeContext
       return <BoardContextMenu x={context.x} y={context.y} label={`Acciones para ${context.post.title || 'publicación'}`}>
@@ -292,6 +326,13 @@ export function BoardListView({
         {actionIds.length > 1 && <button type="button" role="menuitem" onClick={() => { onEditSelection(); close() }}>Editar selección en pestañas</button>}
         <button type="button" role="menuitem" onClick={() => { void onDuplicate(context.post); close() }}><Copy size={14} />Duplicar publicación</button>
         <BoardContextSeparator />
+        <button type="button" role="menuitem" onClick={() => { usePlanner.getState().markPostsDate(actionIds); close() }}><CalendarClock size={14} />Registrar fecha{actionIds.length > 1 ? ` (${actionIds.length})` : ''}</button>
+        {hasDateMarks && <button type="button" role="menuitem" onClick={() => { usePlanner.getState().clearPostsDateMark(actionIds); close() }}><CalendarClock size={14} />Quitar fecha registrada</button>}
+        <button type="button" role="menuitem" aria-expanded={showInterest} onClick={() => setShowInterest(value => !value)}><ChevronsRight size={14} />Destacar…</button>
+        {showInterest && <div className="board-context-statuses" role="group" aria-label="Destacar">
+          {([1, 2, 3] as PostInterestLevel[]).map(level => <button type="button" role="menuitem" key={level} onClick={() => { usePlanner.getState().setPostsInterest(actionIds, level); close() }}>{interestLevelLabels[level]} · {interestLevelNames[level]}</button>)}
+          <button type="button" role="menuitem" onClick={() => { usePlanner.getState().setPostsInterest(actionIds, null); close() }}>Sin destacar</button>
+        </div>}
         <button type="button" role="menuitem" aria-expanded={showStatuses} onClick={() => setShowStatuses(value => !value)}><MoreHorizontal size={14} />Etapa…</button>
         {showStatuses && <div className="board-context-statuses" role="group" aria-label="Etapa">
           {stages.filter(status => status !== context.post.status && (status !== 'scheduled' || Boolean(context.post.scheduledAt))).map(status => <button type="button" key={status} onClick={() => { onStatus(context.post, status); close() }}>{statusMeta[status].label}</button>)}
@@ -302,10 +343,17 @@ export function BoardListView({
           <button type="button" className="board-context-color-reset" aria-pressed={isDefaultPostColor(context.post.color)} onClick={() => { onColor(context.post, DEFAULT_POST_COLOR); close() }}><i aria-hidden="true" />Sin color</button>
         </div>}
         <BoardContextSeparator />
+        <BoardContextSubmenu label="Portapapeles…" icon={<ClipboardCopy size={14} />} ariaLabel="Portapapeles">
+          <button type="button" role="menuitem" disabled={!context.post.caption.trim()} onClick={() => { const request = withClipboardPayload(context.post.caption, [{ kind: 'field', field: 'caption', text: context.post.caption, sourceId: context.post.id }]); void runWithErrorReporting(() => window.planner.clipboard.write(request.text, request.html), 'No se pudo copiar el texto'); close() }}>Copiar texto</button>
+          <button type="button" role="menuitem" onClick={() => { const posts = actionIds.map(id => listPosts.find(post => post.id === id)).filter((post): post is Post => post !== undefined); setCopyPosts(posts.length ? posts : [context.post]); close() }}>{actionIds.length > 1 ? `Copiar ${actionIds.length} publicaciones…` : 'Copiar publicación…'}</button>
+        </BoardContextSubmenu>
+        <button type="button" role="menuitem" onClick={() => { usePlanner.getState().requestConceptMapPosts(actionIds); close() }}><Network size={14} />Referenciar en mapa conceptual{actionIds.length > 1 ? ` (${actionIds.length})` : ''}</button>
+        <BoardContextSeparator />
         <button type="button" role="menuitem" onClick={() => { void runWithErrorReporting(() => window.planner.media.openFolder(context.post.id, context.post.project), 'No se pudo abrir la carpeta de media'); close() }}><FolderOpen size={14} />Abrir en el Explorador Windows</button>
         <button type="button" role="menuitem" disabled={!canArchive} onClick={() => { close(); onArchive(actionIds) }}><Archive size={14} />Archivar {actionIds.length > 1 ? `selección (${actionIds.length})` : 'publicación'}</button>
         <button type="button" role="menuitem" onClick={() => { onDelete(context.post); close() }}><Trash2 size={14} />Eliminar publicación</button>
       </BoardContextMenu>
     })()}
+    {copyPosts.length > 0 && <PostCopyDialog posts={copyPosts.map(post => ({ title: post.title, caption: post.caption, notes: post.notes, hashtags: post.hashtags, ideaBlocks: post.ideaBlocks, sourceId: post.id }))} onClose={() => setCopyPosts([])} />}
   </AreaSelectionSurface>
 }

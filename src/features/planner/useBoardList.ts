@@ -23,6 +23,9 @@ function sortValue(post: Post, sort: BoardListSort, workGroups: WorkGroup[]) {
   if (sort === 'status') return [...stages, 'archived' as Post['status']].indexOf(post.status)
   if (sort === 'format') return post.contentType
   if (sort === 'collection') return workGroups.filter(group => group.postIds.includes(post.id)).map(group => group.name).join(', ').toLocaleLowerCase()
+  if (sort === 'destination') return post.distribution?.length
+    ? post.distribution.map(target => target.name).join(', ').toLocaleLowerCase()
+    : post.platforms.join(', ').toLocaleLowerCase()
   return post.scheduledAt || '9999'
 }
 
@@ -48,9 +51,12 @@ export function useBoardList({ posts, workGroups, status, format, group, from, t
   }), [posts, status, format, group, from, to, sort, direction, workGroups, showArchived])
 
   const pageCount = Math.max(1, Math.ceil(listPosts.length / pageSize))
+  // Si `page` queda fuera de rango (p. ej. una búsqueda reduce los
+  // resultados), servimos la última página válida en lugar de una tabla vacía.
+  const safePage = Math.min(Math.max(0, page), pageCount - 1)
   return {
     listPosts,
     listPageCount: pageCount,
-    visibleListPosts: listPosts.slice(page * pageSize, (page + 1) * pageSize),
+    visibleListPosts: listPosts.slice(safePage * pageSize, (safePage + 1) * pageSize),
   }
 }
