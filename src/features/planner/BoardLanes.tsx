@@ -152,7 +152,9 @@ export function BoardLanes({ lanes, posts, activeGroups, selected, collapsedLane
   const boardDragRef = useRef({ moveDraggedTo })
   useEffect(() => { boardDragRef.current = { moveDraggedTo } })
   useEffect(() => {
-    const boardRoot = () => lanesRef.current?.parentElement ?? null
+    // La región de drop abarca toda la sección del tablero: así los huecos debajo
+    // de las columnas y los márgenes laterales también aceptan la tarjeta.
+    const boardRoot = () => lanesRef.current?.closest('.workspace') ?? lanesRef.current?.parentElement ?? null
     const hasPostDrag = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes(POST_IDS_MIME)
     const insideBoard = (event: DragEvent) => {
       const rect = boardRoot()?.getBoundingClientRect()
@@ -319,19 +321,30 @@ export function BoardLanes({ lanes, posts, activeGroups, selected, collapsedLane
     const rect = event.currentTarget.getBoundingClientRect()
     const dropRect = { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width, height: rect.height }
     const zone = resolveStackDropZone({ rect: dropRect, pointerX: event.clientX, pointerY: event.clientY, draggedIds: dragIds.current, targetId: post.id })
-    if (zone.kind === 'move' || zone.kind === 'self') {
+    if (zone.kind === 'self') {
       event.stopPropagation()
-      event.dataTransfer.dropEffect = zone.kind === 'self' ? 'none' : 'move'
+      event.dataTransfer.dropEffect = 'none'
+      focusHover(null)
+      return
+    }
+    if (zone.kind === 'move') {
+      // La celda de la columna resuelve el movimiento y pinta su resalte.
       focusHover(null)
       return
     }
     if (post.status !== columnStatus) return
     const intent = resolveCollapsedCardStackIntent(dropRect, event.clientY, { altKey: event.altKey, shiftKey: event.shiftKey })
+    if (intent === 'move') {
+      // Franja superior/inferior de la tarjeta: mover a la columna, no apilar.
+      // Dejamos que la celda reciba el dragover/drop (antes se cortaba la propagación
+      // y el drop quedaba aceptado pero sin acción: la tarjeta volvía al origen).
+      focusHover(null)
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     event.dataTransfer.dropEffect = 'move'
-    if (intent === 'move') focusHover(null)
-    else focusHover(zone)
+    focusHover(zone)
   }
 
   const collapsedCardDrop = (event: React.DragEvent<HTMLElement>, post: Post, columnStatus: Post['status']) => {
@@ -341,6 +354,7 @@ export function BoardLanes({ lanes, posts, activeGroups, selected, collapsedLane
     const zone = resolveStackDropZone({ rect: dropRect, pointerX: event.clientX, pointerY: event.clientY, draggedIds: dragIds.current, targetId: post.id })
     if (zone.kind === 'move' || zone.kind === 'self') return
     const intent = resolveCollapsedCardStackIntent(dropRect, event.clientY, { altKey: event.altKey, shiftKey: event.shiftKey })
+    // La franja de movimiento la resuelve la celda (el drop sigue burbujeando).
     if (intent === 'move') return
     event.stopPropagation()
     const ids = dragIds.current

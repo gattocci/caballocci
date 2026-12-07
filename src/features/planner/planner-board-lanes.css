@@ -2,8 +2,10 @@
 .board-lane-controls > span { margin-right: auto; color: #98a39c; font-size: 10px; }
 .board-archive-toggle { display: inline-flex; align-items: center; gap: 6px; }
 .board-archive-toggle span { padding: 2px 6px; border-radius: 9px; background: #252c27; color: #c4cec7; font-size: 9px; }
-/* Sin caja con scroll propio: el tablero scrollea con la página, como antes */
-.board-lanes-scroll { width: 100%; min-height: 50vh; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #465149 #171c18; padding: 8px 10px 64px; }
+/* Sin caja con scroll propio: el tablero scrollea con la página, como antes.
+   La superficie se extiende sobre los márgenes del workspace para que también
+   se pueda iniciar la selección por área en las franjas laterales. */
+.board-lanes-scroll { width: auto; min-height: calc(100vh - 64px); overflow-x: auto; scrollbar-width: thin; scrollbar-color: #465149 #171c18; margin: 0 -30px; padding: 8px 40px 64px; }
 .board-list-view.area-selection-surface { display: block; }
 /* 6 columnas, sin columna lateral de carriles */
 .board-lanes { display: grid; grid-template-columns: repeat(6, minmax(180px, 1fr)); gap: 0 8px; min-width: 1120px; align-items: start; }
@@ -128,6 +130,13 @@
 }
 @media (min-width: 1450px) {
   .board-lanes-scroll { overflow: visible; }
+}
+/* Mantener el tablero alineado con el resto del workspace al ganar márgenes. */
+@media (max-width: 1200px) {
+  .board-lanes-scroll { margin: 0 -20px; padding-left: 30px; padding-right: 30px; }
+}
+@media (max-width: 820px) {
+  .board-lanes-scroll { margin: 0 -12px; padding-left: 22px; padding-right: 22px; }
 }
 
 /* ---------- Feedback visual del drag & drop ---------- */
