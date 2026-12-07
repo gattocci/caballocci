@@ -29,10 +29,10 @@
 .note-row { position: relative; display: grid; gap: 6px; }
 .note-title { padding: 7px 10px; font-size: 12px; }
 .note-text { min-height: 52px; resize: vertical; font-size: 13px; line-height: 1.45; }
-.note-row:has(.note-remove) .note-text { padding-right: 32px; }
-.note-remove {
+.note-row:has(.note-remove) .note-text { padding-right: 58px; }
+.note-remove,
+.note-convert {
   position: absolute;
-  right: 6px;
   bottom: 6px;
   display: grid;
   width: 22px;
@@ -46,7 +46,14 @@
   opacity: .4;
   cursor: pointer;
 }
-.note-remove:hover { background: color-mix(in srgb, currentColor 10%, transparent); opacity: 1; }
+.note-remove { right: 6px; }
+.note-convert { right: 32px; }
+.note-remove:hover,
+.note-convert:hover:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); opacity: 1; }
+.note-convert:disabled { cursor: default; }
+.note-convert:disabled:not(.converted) { opacity: .2; }
+.note-convert.converted { opacity: 1; color: var(--green, #61b692); }
+.note-convert svg { pointer-events: none; }
 .note-add {
   justify-self: start;
   display: inline-flex;

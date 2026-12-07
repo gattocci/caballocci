@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { ConceptMapLink, ConceptMapNode, Idea, IdeaAnalysisOptions, IdeaAnalysisProgress, IdeaCluster, IdeaInput, IdeaNeighbor, Post, PostInput, PostStatus, WorkGroup, WorkGroupInput } from '../shared/types'
 import { subtreeGroupIds } from '../shared/work-group-tree'
 import { readPostDateMarks, readPostInterestLevels, writePostDateMarks, writePostInterestLevels, type PostInterestLevel } from '../shared/post-marks'
+import { GLOBAL_NOTES_KEY, NOTES_STORAGE_KEY, readStoredNoteBloc, type NoteBlocItem } from '../shared/notes'
 
 export type PlannerView = 'timeline' | 'calendar' | 'board' | 'concept-map' | 'ideas' | 'library' | 'sources' | 'about'
 
@@ -10,7 +11,6 @@ export interface QuickWrite {
   name: string
   text: string
 }
-
 type ConceptMapState = { nodes: ConceptMapNode[]; links: ConceptMapLink[] }
 type ConceptMapSnapshot = ConceptMapState & { nodeIds: string[]; linkIds: string[] }
 type WorkspaceUndoLeaf =
@@ -107,10 +107,14 @@ interface PlannerState {
   removeSpace(space: string, movePosts: boolean): Promise<void>
   spaceNotes: Record<string, string>
   quickWrites: Record<string, QuickWrite[]>
+  /** Bloc de notas por espacio (clave estable) y global. */
+  notes: Record<string, NoteBlocItem[]>
   spaceKeys: Record<string, string>
   spaceKey(space: string): string
   saveSpaceNotes(space: string, notes: string): void
   saveQuickWrites(space: string, quickWrites: QuickWrite[]): void
+  /** `space = null` guarda en las notas globales. */
+  saveNotes(space: string | null, notes: NoteBlocItem[]): void
 }
 
 function readStoredSpaces() {
@@ -233,6 +237,7 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   })(),
   spaceNotes: (() => { try { return JSON.parse(localStorage.getItem('caballocci.space-notes') || '{}') as Record<string, string> } catch { return {} } })(),
   quickWrites: readStoredQuickWrites(),
+  notes: readStoredNoteBloc(),
   spaceKeys: (() => { try { return JSON.parse(localStorage.getItem('caballocci.space-keys') || '{}') as Record<string, string> } catch { return {} } })(),
   spaceKey: (space) => get().spaceKeys[space] || space,
   load: async () => {
@@ -723,16 +728,20 @@ export const usePlanner = create<PlannerState>((set, get) => ({
     const quickWrites = { ...get().quickWrites }
     if (quickWrites[oldKey] !== undefined) quickWrites[newKey] = quickWrites[oldKey]
     if (oldKey !== newKey) delete quickWrites[oldKey]
+    const notes = { ...get().notes }
+    if (notes[oldKey] !== undefined) notes[newKey] = notes[oldKey]
+    if (oldKey !== newKey) delete notes[oldKey]
     const hiddenSpaces = Array.from(new Set([...get().hiddenSpaces.filter(item => item !== name), space]))
     localStorage.setItem('caballocci.spaces', JSON.stringify(customSpaces))
     localStorage.setItem('caballocci.hidden-spaces', JSON.stringify(hiddenSpaces))
     localStorage.setItem('caballocci.space-keys', JSON.stringify(spaceKeys))
     localStorage.setItem('caballocci.space-notes', JSON.stringify(spaceNotes))
     localStorage.setItem('caballocci.quick-writes', JSON.stringify(quickWrites))
+    localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes))
     set({
       posts: get().posts.map(post => post.project === space ? { ...post, project: name } : post),
       ideas: get().ideas.map(idea => idea.space === space ? { ...idea, space: name } : idea),
-      customSpaces, hiddenSpaces, spaceKeys, spaceNotes, quickWrites, activeSpace: get().activeSpace === space ? name : get().activeSpace,
+      customSpaces, hiddenSpaces, spaceKeys, spaceNotes, quickWrites, notes, activeSpace: get().activeSpace === space ? name : get().activeSpace,
     })
   },
   removeSpace: async (space, movePosts) => {
@@ -769,5 +778,20 @@ export const usePlanner = create<PlannerState>((set, get) => ({
     const quickWrites = { ...get().quickWrites, [stableKey]: writes }
     localStorage.setItem('caballocci.quick-writes', JSON.stringify(quickWrites))
     set({ quickWrites })
+  },
+  saveNotes: (space, nextNotes) => {
+    let stableKey = GLOBAL_NOTES_KEY
+    if (space !== null) {
+      const existingKey = get().spaceKeys[space]
+      stableKey = existingKey || crypto.randomUUID()
+      if (!existingKey) {
+        const spaceKeys = { ...get().spaceKeys, [space]: stableKey }
+        localStorage.setItem('caballocci.space-keys', JSON.stringify(spaceKeys))
+        set({ spaceKeys })
+      }
+    }
+    const notes = { ...get().notes, [stableKey]: nextNotes }
+    localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes))
+    set({ notes })
   },
 }))

@@ -621,7 +621,13 @@ Android: Pictures/Caballocci/     ← ubicación local de esa raíz
         </details>
         {draft.media?.map(media => <div className="media-row" key={media.id}><FileImage size={18} /><span>{media.name}</span><small>{(media.size / 1024 / 1024).toFixed(1)} MB</small></div>)}
       </>}
-      {tab === 'content' && <EditorNotes compact items={noteItems} onChange={updateNotes} />}
+      {tab === 'content' && <EditorNotes compact items={noteItems} onChange={updateNotes} onConvertToSpaceNote={note => {
+        const text = note.text.trim()
+        if (!text) return
+        const state = usePlanner.getState()
+        const notes = state.notes[state.spaceKey(quickWriteSpace)] ?? []
+        state.saveNotes(quickWriteSpace, [{ id: crypto.randomUUID(), text }, ...notes])
+      }} />}
       {tab === 'ideas' && <EditorIdeaBlocks blocks={draft.ideaBlocks || []} onChange={(blocks, change) => update('ideaBlocks', blocks, change)} />}
       {tab === 'assistant' && <EditorAssistantPanel idea={assistantIdea} onIdeaChange={setAssistantIdea} titles={assistantTitles} onTitlesChange={setAssistantTitles} onSelectTitle={title => update('title', title)} master={assistantMaster} onMasterChange={setAssistantMaster} message={assistantMessage} onApply={applyAssistant} onCopyMark={() => void copyObsidianMark()} />}
       {tab === 'preview' && <Preview draft={draft} onMediaChange={media => update('media', media)} onError={message => reportAppError(message, 'Error en medios')} />}

@@ -1,0 +1,242 @@
+.notes-popover-anchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.notes-popover,
+.notes-popover * {
+  -webkit-app-region: no-drag;
+}
+
+/* Misma paleta cálida que tenía la ventana de nota rápida: ámbar para el
+   panel, el texto y los acentos, con el botón coral para guardar. */
+.notes-popover {
+  position: absolute;
+  z-index: 900;
+  top: calc(100% + 9px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: 370px;
+  max-height: min(74vh, 580px);
+  border: 1px solid #8a6d2f;
+  border-top: 2px solid #d0a64b;
+  border-radius: 7px;
+  background: #2b2518;
+  color: #f2e6c8;
+  box-shadow: 0 18px 44px #000d, 0 0 0 1px #d0a64b1a;
+  animation: notes-popover-drop .18s ease-out;
+}
+
+@keyframes notes-popover-drop {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-popover { animation: none; }
+}
+
+.notes-popover-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 12px 9px;
+  border-bottom: 1px solid #4a3f24;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(180deg, #332c1c, #2b2518);
+}
+
+.notes-popover-header span {
+  color: #f0d38a;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.notes-popover-header h2 {
+  margin: 3px 0 0;
+  color: #f6ecd2;
+  font-size: 14px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-popover-header .icon-button { width: 27px; height: 27px; flex: none; color: #cfbd8e; }
+.notes-popover-header .icon-button:hover { background: #3a3120; color: #fff; }
+
+.notes-popover-composer {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #4a3f24;
+  background: #241f14;
+}
+
+.notes-popover-composer label {
+  display: grid;
+  gap: 5px;
+  color: #c4b88f;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.notes-popover-composer textarea {
+  width: 100%;
+  min-height: 54px;
+  padding: 7px 8px;
+  border: 1px solid #6d5b30;
+  border-radius: 4px;
+  background: #1f1b13;
+  color: #f6ecd2;
+  font: 11px/1.5 inherit;
+  resize: vertical;
+}
+
+.notes-popover-composer textarea::placeholder { color: #94865e; }
+
+.notes-popover-composer textarea:focus { outline: 1px solid #d0a64b; }
+
+.notes-popover-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notes-popover-composer-actions span {
+  color: #b7a97f;
+  font-size: 9px;
+}
+
+.notes-popover-composer-actions .save-button {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.notes-popover-composer-actions .save-button:disabled { opacity: .5; cursor: default; }
+
+.notes-popover-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 12px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #6d5b30 #171310;
+}
+
+.notes-popover-section { margin-top: 10px; }
+
+.notes-popover-section > header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+
+.notes-popover-section h3 {
+  margin: 0;
+  color: #d8c48a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .7px;
+  text-transform: uppercase;
+}
+
+.notes-popover-section header em {
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: #3a3120;
+  color: #e8d9a8;
+  font: 9px 'DM Mono', monospace;
+  font-style: normal;
+}
+
+.notes-popover-empty {
+  margin: 0;
+  color: #a8986a;
+  font-size: 10px;
+}
+
+.notes-popover-note {
+  display: flow-root;
+  padding: 8px 9px;
+  margin-top: 6px;
+  border: 1px solid #5b4d2d;
+  border-radius: 5px;
+  background: #332c1c;
+}
+
+.notes-popover-note-tools {
+  display: flex;
+  float: right;
+  gap: 1px;
+  margin: -2px -2px 4px 8px;
+  opacity: .55;
+  transition: opacity .12s ease;
+}
+
+.notes-popover-note:hover .notes-popover-note-tools,
+.notes-popover-note:focus-within .notes-popover-note-tools { opacity: 1; }
+
+.notes-popover-note-tools button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #b7a97f;
+  cursor: pointer;
+}
+
+.notes-popover-note-tools button:hover { background: #3a3120; color: #f6ecd2; }
+.notes-popover-note-tools button.danger:hover { background: #4a2a20; color: #f0a08d; }
+
+.notes-popover-note p {
+  margin: 0;
+  color: #d9cba6;
+  font-size: 10px;
+  line-height: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notes-popover-note.editing { display: grid; gap: 6px; }
+
+.notes-popover-note.editing textarea {
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid #6d5b30;
+  border-radius: 4px;
+  background: #1f1b13;
+  color: #f6ecd2;
+  font: 10px/1.45 inherit;
+  resize: vertical;
+}
+
+.notes-popover-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.notes-popover-note-actions button {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 9px;
+}
+
+.notes-popover-note-actions .ghost-button { color: #c4b88f; }
+.notes-popover-note-actions .ghost-button:hover { background: #3a3120; color: #f6ecd2; }
