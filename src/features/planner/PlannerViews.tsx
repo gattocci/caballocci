@@ -63,6 +63,16 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const [listGroup, setListGroup] = useState('')
   const [listFrom, setListFrom] = useState('')
   const [listTo, setListTo] = useState('')
+  const [listColor, setListColor] = useState('')
+  const [listPlatform, setListPlatform] = useState('')
+  const [listHashtag, setListHashtag] = useState('')
+  const [listMobileState, setListMobileState] = useState('')
+  const [listScheduledScope, setListScheduledScope] = useState('')
+  const [listCreatedFrom, setListCreatedFrom] = useState('')
+  const [listCreatedTo, setListCreatedTo] = useState('')
+  const [listUpdatedFrom, setListUpdatedFrom] = useState('')
+  const [listUpdatedTo, setListUpdatedTo] = useState('')
+  const [listMatchMode, setListMatchMode] = useState<'all' | 'any'>('all')
   const savedListPrefs = readBoardListPrefs()
   const [listIncludeArchived, setListIncludeArchived] = useState(savedListPrefs.includeArchived ?? false)
   const [listSort, setListSort] = useState<BoardListSort>(savedListPrefs.sort ?? 'date')
@@ -75,7 +85,7 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   useEffect(() => {
     try { localStorage.setItem(BOARD_LIST_PREFS_KEY, JSON.stringify({ sort: listSort, direction: listSortDirection, includeArchived: listIncludeArchived, pageSize: listPageSize } satisfies BoardListPrefs)) } catch { /* Las preferencias son opcionales. */ }
   }, [listSort, listSortDirection, listIncludeArchived, listPageSize])
-  const boardSelection = useBoardSelection({ allPosts, query, activeSpace, selectedWorkGroupId, listFilterKey: [listStatus, listFormat, listGroup, listFrom, listTo, listIncludeArchived].join('|'), setListPage, moveWithStacks })
+  const boardSelection = useBoardSelection({ allPosts, query, activeSpace, selectedWorkGroupId, listFilterKey: JSON.stringify([listStatus, listFormat, listGroup, listFrom, listTo, listIncludeArchived, listColor, listPlatform, listHashtag, listMobileState, listScheduledScope, listCreatedFrom, listCreatedTo, listUpdatedFrom, listUpdatedTo, listMatchMode]), setListPage, moveWithStacks })
   const {
     selected, toggle, clear, toggleStatusSelection,
     bulkScheduleAt, setBulkScheduleAt, bulkScheduleWarning, setBulkScheduleWarning,
@@ -249,7 +259,7 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
     ? { ...selectedWorkGroup, postIds: selectedVisiblePostIds ?? [] }
     : selectedWorkGroup
   const { activeGroups, boardLanes, collapsedLanes, toggleLane, reorderLane } = useBoardLanes({ activeSpace, posts: visibleBoardPosts, workGroups: scopedWorkGroups, selectedWorkGroup: lanesSelectedWorkGroup })
-  const { listPosts, listPageCount, visibleListPosts } = useBoardList({ posts, workGroups: scopedWorkGroups, status: listStatus, format: listFormat, group: listGroup, from: listFrom, to: listTo, sort: listSort, direction: listSortDirection, page: listPage, includeArchived: listIncludeArchived, pageSize: listPageSize })
+  const { listPosts, listPageCount, visibleListPosts } = useBoardList({ posts, workGroups: scopedWorkGroups, status: listStatus, format: listFormat, group: listGroup, from: listFrom, to: listTo, sort: listSort, direction: listSortDirection, page: listPage, includeArchived: listIncludeArchived, pageSize: listPageSize, color: listColor, platform: listPlatform, hashtag: listHashtag, mobileState: listMobileState, scheduledScope: listScheduledScope, createdFrom: listCreatedFrom, createdTo: listCreatedTo, updatedFrom: listUpdatedFrom, updatedTo: listUpdatedTo, matchMode: listMatchMode, mobilePublicationState })
   const archivedPosts = posts.filter(post => post.status === 'archived')
   const compressedPosts = posts.filter(post => post.media.some(asset => asset.compressed))
   const groupUncompressedMediaCount = selectedWorkGroup
@@ -328,7 +338,43 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
     {pickMode && <div className="editor-session-pick-notice" role="status"><strong>Modo añadir pestañas</strong><span>Haz clic en más publicaciones para sumarlas al editor.</span></div>}
     {boardMode === 'kanban' && <BoardCollectionNav groups={orderedScopedWorkGroups} posts={collectionNavPosts} selectedWorkGroup={selectedWorkGroup} setActiveWorkGroup={setActiveWorkGroup} openGroupForm={openGroupForm} onDropPosts={dropPostsInCollection} onDropPostsUnassigned={dropPostsUnassigned} onEditGroup={group => openGroupForm(group)} onColor={changeCollectionColor} onGroupAction={(type, group) => setPendingGroupAction({ type, group })} groupUncompressedMediaCount={groupUncompressedMediaCount} setPendingMediaCompression={(id, name, mediaCount) => setPendingMediaCompression({ target: 'group', id, name, mediaCount })} restoreGroupMedia={restoreGroupMedia} trailing={<BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={changeIncludeSubcollections} nestedCollectionCount={nestedCollectionCount} directPostCount={directPostCount} subtreePostCount={subtreePostCount} />} />}
     {boardMode !== 'kanban' && <BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={changeIncludeSubcollections} nestedCollectionCount={nestedCollectionCount} directPostCount={directPostCount} subtreePostCount={subtreePostCount} />}
-    {boardMode === 'list' && <BoardListFilters workGroups={scopedWorkGroups} status={listStatus} setStatus={setListStatus} format={listFormat} setFormat={setListFormat} group={listGroup} setGroup={setListGroup} from={listFrom} setFrom={setListFrom} to={listTo} setTo={setListTo} archivedCount={archivedPosts.length} includeArchived={listIncludeArchived} setIncludeArchived={setListIncludeArchived} />}
+    {boardMode === 'list' && <BoardListFilters
+  workGroups={scopedWorkGroups}
+  posts={posts}
+  status={listStatus}
+  setStatus={setListStatus}
+  format={listFormat}
+  setFormat={setListFormat}
+  group={listGroup}
+  setGroup={setListGroup}
+  from={listFrom}
+  setFrom={setListFrom}
+  to={listTo}
+  setTo={setListTo}
+  archivedCount={archivedPosts.length}
+  includeArchived={listIncludeArchived}
+  setIncludeArchived={setListIncludeArchived}
+  color={listColor}
+  setColor={setListColor}
+  platform={listPlatform}
+  setPlatform={setListPlatform}
+  hashtag={listHashtag}
+  setHashtag={setListHashtag}
+  mobileState={listMobileState}
+  setMobileState={setListMobileState}
+  scheduledScope={listScheduledScope}
+  setScheduledScope={setListScheduledScope}
+  createdFrom={listCreatedFrom}
+  setCreatedFrom={setListCreatedFrom}
+  createdTo={listCreatedTo}
+  setCreatedTo={setListCreatedTo}
+  updatedFrom={listUpdatedFrom}
+  setUpdatedFrom={setListUpdatedFrom}
+  updatedTo={listUpdatedTo}
+  setUpdatedTo={setListUpdatedTo}
+  matchMode={listMatchMode}
+  setMatchMode={setListMatchMode}
+/>}
     {mediaCompressionMessage && <p className="work-group-export-message" role="status">{mediaCompressionMessage}</p>}
     {boardMode === 'list' && <BoardListView
       listPosts={listPosts}
