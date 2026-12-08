@@ -146,12 +146,6 @@ function AppContent() {
     return () => window.clearTimeout(timeout)
   }, [undoNotice, clearUndoNotice])
   useEffect(() => {
-    const unsubscribe = window.planner.lifecycle.onQuickNoteCreated(() => {
-      void refreshIdeas().catch(error => reportAppError(error, 'No se pudo actualizar la bandeja de ideas'))
-    })
-    return unsubscribe
-  }, [refreshIdeas])
-  useEffect(() => {
     let timer: number | undefined
     const unsubscribe = window.planner.lifecycle.onCloseWarning(() => {
       setCloseWarning(true)

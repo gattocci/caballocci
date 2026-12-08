@@ -12,7 +12,14 @@ const EDGE = 56
 const MAX_SCROLL_SPEED = 24
 
 /** Elementos sobre los que NO se inicia una selección por área. */
-const BLOCKING = 'button,input,select,textarea,a,[contenteditable="true"],.board-status-heading,.board-lane-band'
+const BLOCKING = 'button,input,select,textarea,a,[contenteditable="true"],.board-status-heading label,.board-lane-band button,.board-lane-order,.board-lane-toggle,.board-list-stage'
+
+/**
+ * Superposiciones y huecos marcados como ajenos a la superficie.
+ * Un modal abierto dentro del tablero no debe iniciar (ni limpiar) una selección:
+ * su backdrop y sus etiquetas burbujean hasta acá.
+ */
+const IGNORED = '.space-dialog-backdrop,[role="dialog"],[role="alertdialog"],[data-area-select-ignore]'
 
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(id => b.has(id))
 
@@ -91,6 +98,8 @@ export function AreaSelectionSurface({ children, selected, setSelected, classNam
     const element = surface.current
     if (disabled || !element || event.button !== 0 || event.pointerType === 'touch') return
     const target = event.target as HTMLElement
+    // Un modal abierto sobre la superficie no participa de la selección.
+    if (target.closest(IGNORED)) return
     const startedOnItem = Boolean(target.closest('[data-area-select-id]'))
     if (target.closest(BLOCKING) || (startedOnItem && !startOnItems)) return
 

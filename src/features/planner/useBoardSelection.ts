@@ -45,7 +45,13 @@ export function useBoardSelection({ allPosts, query, activeSpace, selectedWorkGr
   useEffect(() => { clear() }, [query, activeSpace, selectedWorkGroupId, clear])
   useEffect(() => { setListPage(0); clear() }, [listFilterKey, clear, setListPage])
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') clear() }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      // Cerrar un diálogo con Esc no debe borrar la selección del tablero.
+      // El editor minimizado sigue montado con aria-hidden: ese caso no cuenta.
+      if (document.querySelector('.space-dialog-backdrop,[role="dialog"]:not([aria-hidden="true"]),[role="alertdialog"],[aria-modal="true"],.work-group-form-backdrop')) return
+      clear()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [clear])

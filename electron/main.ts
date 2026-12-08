@@ -14,12 +14,11 @@ import { registerMobileSyncIpcHandlers } from './mobile-sync-ipc-handlers'
 import { registerMediaIpcHandlers } from './media-ipc-handlers'
 import { registerConceptMapIpcHandlers } from './concept-map-ipc-handlers'
 import { registerPostsIpcHandlers } from './posts-ipc-handlers'
-import { validateArgumentCount, validateClipboardWrite, validateId, validateNoArguments, validateQuickNoteText } from './ipc-validation'
+import { validateArgumentCount, validateClipboardWrite, validateId, validateNoArguments } from './ipc-validation'
 import { UpdateManager } from './updater'
 import { createStartupSplashWindow } from './splash'
 
 let mainWindow: BrowserWindow | null = null
-let quickNoteWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let closeToTrayEnabled = true
 let autostartEnabled = false
@@ -78,148 +77,22 @@ function createTray() {
   tray.setToolTip('caballocci')
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir caballocci', click: () => showOrCreateMainWindow() },
-    { label: 'Nueva nota rápida', click: () => openQuickNote() },
+    { label: 'Nueva nota rápida', click: () => openQuickNoteInAppOrWindow() },
     { type: 'separator' },
     { label: 'Salir', click: () => { allowMainWindowClose = true; app.quit() } },
   ]))
   tray.on('click', () => showOrCreateMainWindow())
 }
 
-const quickNoteWindowHtml = `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
-<title>Nota rápida</title>
-<style>
-* { box-sizing: border-box; margin: 0; }
-html, body { width: 100%; height: 100%; }
-body { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #8a6d2f; background: #2b2518; color: #f2e6c8; font-family: 'Segoe UI', system-ui, sans-serif; }
-header { display: flex; align-items: center; gap: 8px; -webkit-app-region: drag; user-select: none; }
-header span { color: #f0d38a; font: 750 10px 'DM Mono', ui-monospace, monospace; letter-spacing: 1.1px; }
-header small { flex: 1; color: #c4b88f; font-size: 9px; }
-header .close { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #cfbd8e; font-size: 14px; line-height: 1; -webkit-app-region: no-drag; }
-header .close:hover { background: #3a3120; color: #f6ecd2; }
-textarea { flex: 1; padding: 9px; border: 1px solid #6d5b30; border-radius: 4px; background: #1f1b13; color: #f6ecd2; font: 11px/1.5 'Segoe UI', system-ui, sans-serif; outline: none; resize: none; }
-textarea:focus { border-color: #d0a64b; }
-#status { min-height: 12px; margin: 0; color: #c4b88f; font-size: 9px; }
-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-footer span { color: #c4b88f; font-size: 9px; }
-button { border: 0; border-radius: 4px; padding: 8px 12px; background: #ef6548; color: #fff; font: 700 11px 'Segoe UI', sans-serif; cursor: pointer; }
-button:disabled { opacity: .5; cursor: default; }
-</style>
-</head>
-<body>
-<header><span>NOTA RÁPIDA</span><small>Se guarda en Ideas</small><button id="close" class="close" type="button" aria-label="Cerrar">×</button></header>
-<textarea id="note" placeholder="Escribí lo que no querés olvidar…" autofocus></textarea>
-<p id="status" aria-live="polite"></p>
-<footer><span>Ctrl+Enter guarda · Esc descarta</span><button id="save" type="button">Guardar en Ideas</button></footer>
-<script>
-var ta = document.getElementById('note');
-var saveBtn = document.getElementById('save');
-var closeBtn = document.getElementById('close');
-var status = document.getElementById('status');
-ta.focus();
-window.addEventListener('keydown', function (event) {
-  if (event.key === 'Escape') { window.quickNote.close(); return; }
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); save(); }
-});
-saveBtn.addEventListener('click', save);
-closeBtn.addEventListener('click', function () { window.quickNote.close(); });
-function save() {
-  var text = ta.value.trim();
-  if (!text) { window.quickNote.close(); return; }
-  saveBtn.disabled = true;
-  window.quickNote.save(text).then(function (result) {
-    if (result && result.ok) {
-      status.textContent = 'Guardada en la Bandeja de ideas';
-      window.setTimeout(function () { window.quickNote.close(); }, 450);
-    } else {
-      saveBtn.disabled = false;
-      status.textContent = (result && result.message) || 'No se pudo guardar la nota';
-      status.style.color = '#e99a8d';
-    }
-  });
-}
-</script>
-</body>
-</html>`
-
-function openQuickNote() {
-  if (quickNoteWindow && !quickNoteWindow.isDestroyed()) {
-    quickNoteWindow.show()
-    quickNoteWindow.focus()
-    return
-  }
-  const window = new BrowserWindow({
-    width: 460, height: 300, center: true, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    skipTaskbar: true, alwaysOnTop: true, frame: false, title: 'Nota rápida', backgroundColor: '#2b2518',
-    webPreferences: { preload: path.join(__dirname, 'quicknote-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
-  })
-  window.setAlwaysOnTop(true, 'floating')
-  quickNoteWindow = window
-  window.once('closed', () => { quickNoteWindow = null })
-  void window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(quickNoteWindowHtml)}`)
-}
-
 function openQuickNoteInAppOrWindow() {
-  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized()) {
-    mainWindow.focus()
-    mainWindow.webContents.send('planner:quick-note-request')
+  // La nota rápida vive en el bloc del renderer: mostramos la ventana y abrimos el popover.
+  // Si la app está en la bandeja, el atajo global trae la ventana al frente.
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    void createWindow().then(() => mainWindow?.webContents.send('planner:quick-note-request'))
     return
   }
-  openQuickNote()
-}
-
-function assertQuickNoteSender(event: IpcMainInvokeEvent) {
-  const window = quickNoteWindow
-  const frame = event.senderFrame
-  if (!window || window.isDestroyed() || !frame || event.sender !== window.webContents || frame !== window.webContents.mainFrame) {
-    throw new Error('Solicitud IPC rechazada')
-  }
-}
-
-type QuickNoteCaptureResult = { ok: true } | { ok: false; message: string }
-
-function captureQuickNote(value: unknown): QuickNoteCaptureResult {
-  let trimmed: string
-  try {
-    trimmed = validateQuickNoteText(value).trim()
-  } catch {
-    return { ok: false as const, message: 'La nota debe tener entre 1 y 20 000 caracteres.' }
-  }
-  const firstLine = trimmed.split('\n')[0]
-  const title = firstLine.length > 120 ? `${firstLine.slice(0, 117)}…` : firstLine
-  try {
-    database.saveIdea({ id: crypto.randomUUID(), space: 'Mi contenido', title, body: trimmed, tags: ['nota-rápida'], status: 'inbox', priority: 'normal', sourceName: 'Nota rápida' })
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('planner:quick-note-created')
-    return { ok: true as const }
-  } catch (error) {
-    console.error('No se pudo guardar la nota rápida:', error)
-    return { ok: false as const, message: 'No se pudo guardar la nota. Revisa la consola para más detalles.' }
-  }
-}
-
-function registerQuickNoteIpcHandlers() {
-  ipcMain.handle('quicknote:capture', (event, ...args: unknown[]) => {
-    assertQuickNoteSender(event)
-    validateArgumentCount(args, 1)
-    return captureQuickNote(args[0])
-  })
-  ipcMain.on('quicknote:close-self', event => {
-    assertQuickNoteSender(event)
-    quickNoteWindow?.close()
-  })
-  ipcMain.handle('quicknote:open', event => {
-    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
-      throw new Error('Solicitud IPC rechazada')
-    }
-    openQuickNote()
-  })
-  handle('notes:quick-capture', args => {
-    validateArgumentCount(args, 1)
-    return captureQuickNote(args[0])
-  })
+  showOrCreateMainWindow()
+  mainWindow.webContents.send('planner:quick-note-request')
 }
 
 function setSplashStatus(status: string) {
@@ -1043,7 +916,6 @@ function startCaballocci() {
     try { app.setLoginItemSettings({ openAtLogin: autostartEnabled }) } catch (error) { console.error('No se pudo aplicar el inicio automático con Windows:', error) }
   }
   try { createTray() } catch (error) { console.error('No se pudo crear el icono de bandeja:', error) }
-  registerQuickNoteIpcHandlers()
   try {
     if (!globalShortcut.register('CommandOrControl+Alt+N', () => openQuickNoteInAppOrWindow())) {
       console.warn('No se pudo registrar el atajo global Ctrl+Alt+N: ¿lo está usando otra aplicación?')

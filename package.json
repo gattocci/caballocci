@@ -1,6 +1,6 @@
 {
   "name": "caballocci",
-  "version": "0.5.4",
+  "version": "0.6.0",
   "private": true,
   "author": "NU WAVE",
   "copyright": "Copyright © 2026 NU WAVE",
@@ -44,6 +44,11 @@
     "typescript": "~5.7.2",
     "vite": "^6.0.5",
     "wait-on": "^8.0.1"
+  },
+  "overrides": {
+    "@electron/asar": "4.3.4",
+    "minimatch": "11.0.11",
+    "tar": "8.0.2"
   },
   "build": {
     "appId": "com.caballocci.desktop",

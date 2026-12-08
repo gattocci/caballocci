@@ -3,8 +3,9 @@ import { type BoardCardDetailLevel } from './BoardCardDecorations'
 import { createPortal } from 'react-dom'
 import { statusMeta } from '../../shared/constants'
 import { BoardLanes } from './BoardLanes'
-import { BoardListView } from './BoardListView'
+import { BoardListView, type BoardListSort } from './BoardListView'
 import { BoardListFilters } from './BoardListFilters'
+import { BoardListSavedViews, type BoardListSavedView } from './BoardListSavedViews'
 import { BoardHeader } from './BoardHeader'
 import { BoardArchivedMedia } from './BoardArchivedMedia'
 import { BoardWorkGroupToolbar } from './BoardWorkGroupToolbar'
@@ -21,13 +22,41 @@ import { persistCollectionScopePreference, readCollectionScopePreferences, resol
 import { useBoardList } from './useBoardList'
 import { useBoardLanes } from './useBoardLanes'
 import { useBoardSelection } from './useBoardSelection'
-import { runWithErrorReporting } from '../../app/errors'
+import { reportAppError, runWithErrorReporting } from '../../app/errors'
 import { postMatchesQuery, usePlanner } from '../../app/store'
 import { availableParsedFields, groupPayloadPosts, parsePostsFromText, readClipboardPayload, type ClipboardPostField, type ParsedPost } from '../../shared/clipboard-payload'
 import type { MediaAsset, Post, PostInput, PostStatus, WorkGroup } from '../../shared/types'
 import './planner.css'
 import { AreaSelectionSurface } from './AreaSelectionSurface'
 
+const BOARD_LIST_PREFS_KEY = 'caballocci.board-list-prefs'
+const BOARD_LIST_SAVED_VIEWS_KEY = 'caballocci.board-list-saved-views'
+const BOARD_LIST_SORTS: BoardListSort[] = ['title', 'status', 'format', 'collection', 'date', 'destination', 'created', 'updated', 'color', 'media', 'destinations']
+const BOARD_LIST_PAGE_SIZES = [25, 50, 75, 100]
+
+type BoardListPrefs = { sort: BoardListSort; direction: 'asc' | 'desc'; includeArchived: boolean; pageSize: number }
+
+function readBoardListPrefs(): Partial<BoardListPrefs> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BOARD_LIST_PREFS_KEY) || '{}') as Partial<BoardListPrefs>
+    return {
+      sort: BOARD_LIST_SORTS.includes(saved.sort as BoardListSort) ? saved.sort : undefined,
+      direction: saved.direction === 'asc' || saved.direction === 'desc' ? saved.direction : undefined,
+      includeArchived: typeof saved.includeArchived === 'boolean' ? saved.includeArchived : undefined,
+      pageSize: BOARD_LIST_PAGE_SIZES.includes(Number(saved.pageSize)) ? Number(saved.pageSize) : undefined,
+    }
+  } catch { return {} }
+}
+
+function readSavedBoardListViews(): BoardListSavedView[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(BOARD_LIST_SAVED_VIEWS_KEY) || '[]')
+    if (!Array.isArray(saved)) return []
+    return saved.filter((view): view is BoardListSavedView => Boolean(
+      view && typeof view === 'object' && typeof (view as BoardListSavedView).id === 'string' && typeof (view as BoardListSavedView).name === 'string' && (view as BoardListSavedView).filters && typeof (view as BoardListSavedView).sort === 'string',
+    ))
+  } catch { return [] }
+}
 
 export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPostIds = new Set<string>(), onCreatePostInStatus }: { onEditSelection(ids: string[]): void; onPickPost?(id: string): boolean; pickMode?: boolean; pickedPostIds?: Set<string>; onCreatePostInStatus?(status: PostStatus): void; }) {
   const { posts: allPosts, workGroups, moveWithStacks, movePostsToSpace, stackPosts, customSpaces, select, save, saveWorkGroup, remove, activeSpace, activeWorkGroupId: selectedWorkGroupId, setActiveWorkGroup, query, setQuery, groupRecentUndoActions } = usePlanner()
@@ -46,12 +75,33 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const [listGroup, setListGroup] = useState('')
   const [listFrom, setListFrom] = useState('')
   const [listTo, setListTo] = useState('')
-  const [listSort, setListSort] = useState<'title' | 'status' | 'format' | 'collection' | 'date'>('date')
-  const [listSortDirection, setListSortDirection] = useState<'asc' | 'desc'>('asc')
+  const [listColor, setListColor] = useState('')
+  const [listPlatform, setListPlatform] = useState('')
+  const [listHashtag, setListHashtag] = useState('')
+  const [listMobileState, setListMobileState] = useState('')
+  const [listScheduledScope, setListScheduledScope] = useState('')
+  const [listCreatedFrom, setListCreatedFrom] = useState('')
+  const [listCreatedTo, setListCreatedTo] = useState('')
+  const [listUpdatedFrom, setListUpdatedFrom] = useState('')
+  const [listUpdatedTo, setListUpdatedTo] = useState('')
+  const [listMatchMode, setListMatchMode] = useState<'all' | 'any'>('all')
+  const savedListPrefs = readBoardListPrefs()
+  const [savedListViews, setSavedListViews] = useState<BoardListSavedView[]>(readSavedBoardListViews)
+  const [listIncludeArchived, setListIncludeArchived] = useState(savedListPrefs.includeArchived ?? false)
+  const [listSort, setListSort] = useState<BoardListSort>(savedListPrefs.sort ?? 'date')
+  const [listSortDirection, setListSortDirection] = useState<'asc' | 'desc'>(savedListPrefs.direction ?? 'asc')
+  const [listPageSize, setListPageSize] = useState(savedListPrefs.pageSize ?? 75)
   const [listPage, setListPage] = useState(0)
   const [collectionScopes, setCollectionScopes] = useState(() => readCollectionScopePreferences())
   useEffect(() => { setListGroup(''); setListPage(0) }, [activeSpace, selectedWorkGroupId])
-  const boardSelection = useBoardSelection({ allPosts, query, activeSpace, selectedWorkGroupId, listFilterKey: [listStatus, listFormat, listGroup, listFrom, listTo].join('|'), setListPage, moveWithStacks })
+  useEffect(() => { setListPage(0) }, [query])
+  useEffect(() => {
+    try { localStorage.setItem(BOARD_LIST_PREFS_KEY, JSON.stringify({ sort: listSort, direction: listSortDirection, includeArchived: listIncludeArchived, pageSize: listPageSize } satisfies BoardListPrefs)) } catch { /* Las preferencias son opcionales. */ }
+  }, [listSort, listSortDirection, listIncludeArchived, listPageSize])
+  useEffect(() => {
+    try { localStorage.setItem(BOARD_LIST_SAVED_VIEWS_KEY, JSON.stringify(savedListViews)) } catch { /* Las vistas guardadas son opcionales. */ }
+  }, [savedListViews])
+  const boardSelection = useBoardSelection({ allPosts, query, activeSpace, selectedWorkGroupId, listFilterKey: JSON.stringify([listStatus, listFormat, listGroup, listFrom, listTo, listIncludeArchived, listColor, listPlatform, listHashtag, listMobileState, listScheduledScope, listCreatedFrom, listCreatedTo, listUpdatedFrom, listUpdatedTo, listMatchMode]), setListPage, moveWithStacks })
   const {
     selected, toggle, clear, toggleStatusSelection,
     bulkScheduleAt, setBulkScheduleAt, bulkScheduleWarning, setBulkScheduleWarning,
@@ -61,13 +111,19 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const dragIds = useRef<string[]>([])
   const [showArchivedPosts, setShowArchivedPosts] = useState(false)
   const [showCompressedPosts, setShowCompressedPosts] = useState(false)
-  const changePostCardColor = (post: Post, color: string) => runWithErrorReporting(async () => {
-    const targets = selected.size > 1 && selected.has(post.id) ? [...selected] : [post.id]
-    for (const id of targets) {
-      const target = allPosts.find(item => item.id === id)
-      if (target) await save({ ...target, color })
+  const changePostCardColor = async (post: Post, color: string) => {
+    try {
+      const targets = selected.size > 1 && selected.has(post.id) ? [...selected] : [post.id]
+      for (const id of targets) {
+        const target = allPosts.find(item => item.id === id)
+        if (target) await save({ ...target, color })
+      }
+      return true
+    } catch (error) {
+      reportAppError(error, 'No se pudo cambiar el color de las tarjetas')
+      return false
     }
-  }, 'No se pudo cambiar el color de las tarjetas')
+  }
   const changeCollectionColor = (group: WorkGroup, color: string) => runWithErrorReporting(
     () => saveWorkGroup({ ...group, color }),
     'No se pudo cambiar el color de la colección',
@@ -167,7 +223,9 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const deleteBoardPost = (post: Post) => runWithErrorReporting(async () => {
     if (window.confirm(`¿Eliminar “${post.title || 'Publicación sin título'}”? Esta acción no se puede deshacer.`)) await remove(post.id)
   }, 'No se pudo eliminar la publicación')
-  const changeBoardPostStatus = (post: Post, status: Post['status']) => runWithErrorReporting(() => save({ ...post, status }), 'No se pudo cambiar la etapa')
+  const changeBoardPostStatus = async (post: Post, status: Post['status']) => {
+    try { await save({ ...post, status }); return true } catch (error) { reportAppError(error, 'No se pudo cambiar la etapa'); return false }
+  }
   const scopedWorkGroups = activeSpace ? workGroups.filter(group => group.space === activeSpace) : workGroups
   const { orderedGroups } = useWorkGroupOrder()
   const orderedScopedWorkGroups = orderedGroups(scopedWorkGroups)
@@ -225,7 +283,7 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
     ? { ...selectedWorkGroup, postIds: selectedVisiblePostIds ?? [] }
     : selectedWorkGroup
   const { activeGroups, boardLanes, collapsedLanes, toggleLane, reorderLane } = useBoardLanes({ activeSpace, posts: visibleBoardPosts, workGroups: scopedWorkGroups, selectedWorkGroup: lanesSelectedWorkGroup })
-  const { listPosts, listPageCount, visibleListPosts } = useBoardList({ posts, workGroups: scopedWorkGroups, status: listStatus, format: listFormat, group: listGroup, from: listFrom, to: listTo, sort: listSort, direction: listSortDirection, page: listPage })
+  const { listPosts, listPageCount, visibleListPosts } = useBoardList({ posts, workGroups: scopedWorkGroups, status: listStatus, format: listFormat, group: listGroup, from: listFrom, to: listTo, sort: listSort, direction: listSortDirection, page: listPage, includeArchived: listIncludeArchived, pageSize: listPageSize, color: listColor, platform: listPlatform, hashtag: listHashtag, mobileState: listMobileState, scheduledScope: listScheduledScope, createdFrom: listCreatedFrom, createdTo: listCreatedTo, updatedFrom: listUpdatedFrom, updatedTo: listUpdatedTo, matchMode: listMatchMode, mobilePublicationState })
   const archivedPosts = posts.filter(post => post.status === 'archived')
   const compressedPosts = posts.filter(post => post.media.some(asset => asset.compressed))
   const groupUncompressedMediaCount = selectedWorkGroup
@@ -300,11 +358,121 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const archivedCount = collectionNavPosts.filter(post => post.status === 'archived' && !archivedGroupPostIds.has(post.id)).length
   const archiveEntryCount = archivedCount + archivedGroups.length
   const restoreArchivedStack = (ids: string[], status: Post['status']) => { void runWithErrorReporting(() => moveWithStacks(ids, status, { groupLabel: 'Restaurar pila' }), 'No se pudo restaurar la pila') }
+  const listViewSpace = activeSpace || ''
+  const listViewCollection = selectedWorkGroupId || ''
+  const currentListFilters: BoardListSavedView['filters'] = {
+    status: listStatus,
+    format: listFormat,
+    group: listGroup,
+    from: listFrom,
+    to: listTo,
+    includeArchived: listIncludeArchived,
+    color: listColor,
+    platform: listPlatform,
+    hashtag: listHashtag,
+    mobileState: listMobileState,
+    scheduledScope: listScheduledScope,
+    createdFrom: listCreatedFrom,
+    createdTo: listCreatedTo,
+    updatedFrom: listUpdatedFrom,
+    updatedTo: listUpdatedTo,
+    matchMode: listMatchMode,
+  }
+
+  const saveListView = (name: string) => {
+    const trimmedName = name.trim()
+    if (!trimmedName) return
+    const view: BoardListSavedView = {
+      id: `view-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name: trimmedName,
+      space: listViewSpace,
+      collection: listViewCollection,
+      filters: currentListFilters,
+      sort: listSort,
+      direction: listSortDirection,
+      pageSize: listPageSize,
+    }
+    setSavedListViews(current => [
+      ...current.filter(item => !(item.space === listViewSpace && item.collection === listViewCollection && item.name.toLocaleLowerCase() === trimmedName.toLocaleLowerCase())),
+      view,
+    ])
+  }
+
+  const applyListView = (view: BoardListSavedView) => {
+    const filters = view.filters
+    setListStatus(filters.status ?? '')
+    setListFormat(filters.format ?? '')
+    setListGroup(filters.group ?? '')
+    setListFrom(filters.from ?? '')
+    setListTo(filters.to ?? '')
+    setListIncludeArchived(Boolean(filters.includeArchived))
+    setListColor(filters.color ?? '')
+    setListPlatform(filters.platform ?? '')
+    setListHashtag(filters.hashtag ?? '')
+    setListMobileState(filters.mobileState ?? '')
+    setListScheduledScope(filters.scheduledScope ?? '')
+    setListCreatedFrom(filters.createdFrom ?? '')
+    setListCreatedTo(filters.createdTo ?? '')
+    setListUpdatedFrom(filters.updatedFrom ?? '')
+    setListUpdatedTo(filters.updatedTo ?? '')
+    setListMatchMode(filters.matchMode === 'any' ? 'any' : 'all')
+    setListSort(BOARD_LIST_SORTS.includes(view.sort) ? view.sort : 'date')
+    setListSortDirection(view.direction === 'desc' ? 'desc' : 'asc')
+    setListPageSize(BOARD_LIST_PAGE_SIZES.includes(view.pageSize) ? view.pageSize : 75)
+    setListPage(0)
+  }
+
+  const deleteListView = (id: string) => setSavedListViews(current => current.filter(view => view.id !== id))
+
   return <section className={`workspace board-mode-${boardMode}${pickMode ? ' editor-session-pick-mode' : ''}`}><BoardHeader boardMode={boardMode} changeBoardMode={changeBoardMode} visiblePerColumn={visiblePerColumn} loadMore={() => setVisiblePerColumn(current => Math.min(100, current + 30))} detailLevel={boardCardDetailLevel} changeDetailLevel={changeBoardCardDetailLevel} />
     {pickMode && <div className="editor-session-pick-notice" role="status"><strong>Modo añadir pestañas</strong><span>Haz clic en más publicaciones para sumarlas al editor.</span></div>}
     {boardMode === 'kanban' && <BoardCollectionNav groups={orderedScopedWorkGroups} posts={collectionNavPosts} selectedWorkGroup={selectedWorkGroup} setActiveWorkGroup={setActiveWorkGroup} openGroupForm={openGroupForm} onDropPosts={dropPostsInCollection} onDropPostsUnassigned={dropPostsUnassigned} onEditGroup={group => openGroupForm(group)} onColor={changeCollectionColor} onGroupAction={(type, group) => setPendingGroupAction({ type, group })} groupUncompressedMediaCount={groupUncompressedMediaCount} setPendingMediaCompression={(id, name, mediaCount) => setPendingMediaCompression({ target: 'group', id, name, mediaCount })} restoreGroupMedia={restoreGroupMedia} trailing={<BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={changeIncludeSubcollections} nestedCollectionCount={nestedCollectionCount} directPostCount={directPostCount} subtreePostCount={subtreePostCount} />} />}
     {boardMode !== 'kanban' && <BoardWorkGroupToolbar boardMode={boardMode} selectedWorkGroup={selectedWorkGroup} archivedCount={archiveEntryCount} showArchivedPosts={showArchivedPosts} setShowArchivedPosts={setShowArchivedPosts} openGroupForm={openGroupForm} includeSubcollections={includeSubcollections} setIncludeSubcollections={changeIncludeSubcollections} nestedCollectionCount={nestedCollectionCount} directPostCount={directPostCount} subtreePostCount={subtreePostCount} />}
-    {boardMode === 'list' && <BoardListFilters workGroups={scopedWorkGroups} status={listStatus} setStatus={setListStatus} format={listFormat} setFormat={setListFormat} group={listGroup} setGroup={setListGroup} from={listFrom} setFrom={setListFrom} to={listTo} setTo={setListTo} />}
+    {boardMode === 'list' && <BoardListSavedViews
+      views={savedListViews}
+      space={listViewSpace}
+      collection={listViewCollection}
+      onSave={saveListView}
+      onApply={applyListView}
+      onDelete={deleteListView}
+    />}
+    {boardMode === 'list' && <BoardListFilters
+  workGroups={scopedWorkGroups}
+  posts={posts}
+  status={listStatus}
+  setStatus={setListStatus}
+  format={listFormat}
+  setFormat={setListFormat}
+  group={listGroup}
+  setGroup={setListGroup}
+  from={listFrom}
+  setFrom={setListFrom}
+  to={listTo}
+  setTo={setListTo}
+  archivedCount={archivedPosts.length}
+  includeArchived={listIncludeArchived}
+  setIncludeArchived={setListIncludeArchived}
+  color={listColor}
+  setColor={setListColor}
+  platform={listPlatform}
+  setPlatform={setListPlatform}
+  hashtag={listHashtag}
+  setHashtag={setListHashtag}
+  mobileState={listMobileState}
+  setMobileState={setListMobileState}
+  scheduledScope={listScheduledScope}
+  setScheduledScope={setListScheduledScope}
+  createdFrom={listCreatedFrom}
+  setCreatedFrom={setListCreatedFrom}
+  createdTo={listCreatedTo}
+  setCreatedTo={setListCreatedTo}
+  updatedFrom={listUpdatedFrom}
+  setUpdatedFrom={setListUpdatedFrom}
+  updatedTo={listUpdatedTo}
+  setUpdatedTo={setListUpdatedTo}
+  matchMode={listMatchMode}
+  setMatchMode={setListMatchMode}
+/>}
     {mediaCompressionMessage && <p className="work-group-export-message" role="status">{mediaCompressionMessage}</p>}
     {boardMode === 'list' && <BoardListView
       listPosts={listPosts}
@@ -317,11 +485,14 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
       pickedPostIds={pickedPostIds}
       query={query}
       listSort={listSort}
+      listSortDirection={listSortDirection}
       setListSort={setListSort}
       setListSortDirection={setListSortDirection}
       listPage={listPage}
       setListPage={setListPage}
       listPageCount={listPageCount}
+      listPageSize={listPageSize}
+      setListPageSize={setListPageSize}
       setSelected={boardSelection.set}
       onDuplicate={duplicateBoardPost}
       onDelete={deleteBoardPost}
@@ -333,6 +504,12 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
       onSchedule={bulkSchedule}
       onClearSchedule={bulkClearSchedule}
       onFormat={(ids, contentType) => bulkFormat(contentType, ids)}
+      onColor={changePostCardColor}
+      onStatus={changeBoardPostStatus}
+      mobilePublicationState={mobilePublicationState}
+      includeArchived={listIncludeArchived}
+      archivedCount={archivedPosts.length}
+      statusFilter={listStatus}
     />}
     {boardMode === 'calendar' && <BoardCalendarView posts={posts} select={id => { if (!id || !onPickPost?.(id)) select(id) }} onScheduleDrop={scheduleDroppedPost} pickedPostIds={pickedPostIds} />}
     <BoardWorkGroupDialogs selectedCount={selected.size} allPosts={allPosts} groupFormOpen={groupFormOpen} setGroupFormOpen={setGroupFormOpen} editingGroupId={editingGroupId} formParentName={formParentName} pendingGroupChildCount={pendingGroupChildCount} groupName={groupName} setGroupName={setGroupName} groupDescription={groupDescription} setGroupDescription={setGroupDescription} savingGroup={savingGroup} submitGroupForm={submitGroupForm} pendingGroupAction={pendingGroupAction} setPendingGroupAction={setPendingGroupAction} groupDeleteMode={groupDeleteMode} setGroupDeleteMode={setGroupDeleteMode} groupPostsToDelete={groupPostsToDelete} setGroupPostsToDelete={setGroupPostsToDelete} workingOnGroup={workingOnGroup} confirmGroupAction={confirmGroupAction} pendingMediaCompression={pendingMediaCompression} setPendingMediaCompression={setPendingMediaCompression} confirmMediaCompression={confirmMediaCompression} />
