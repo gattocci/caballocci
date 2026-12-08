@@ -87,6 +87,7 @@
 .board-list-view tr:focus-within .board-list-select > input,
 .board-list-view tr.selected .board-list-select > input,
 .board-list-view.has-selection .board-list-select > input { opacity: 1; }
+.board-list-thumbnail { flex: none; width: 32px; height: 32px; border: 1px solid #354039; border-radius: 4px; background: #1a201c; object-fit: cover; }
 .board-list-title-main { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .board-list-title-main > button { min-width: 0; overflow: hidden; padding: 0; border: 0; background: transparent; color: #e1e8e3; font-size: 10px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .board-list-title-main > button:hover { color: #fff; text-decoration: underline; text-underline-offset: 2px; }

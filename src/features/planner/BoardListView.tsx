@@ -282,6 +282,15 @@ export function BoardListView({
         const targets = post.distribution?.length
           ? post.distribution.map(target => target.name)
           : post.platforms.map(platform => getPlatformMeta(platform).label)
+        const images = post.media.filter(asset => asset.kind === 'image')
+        const videos = post.media.filter(asset => asset.kind === 'video')
+        const documents = post.media.filter(asset => asset.kind === 'document')
+        const thumbnail = images.find(asset => asset.presentationRole === 'representative' || asset.presentationRole === 'cover') ?? images[0]
+        const mediaBreakdown = [
+          images.length ? `${images.length} imagen${images.length === 1 ? '' : 'es'}` : '',
+          videos.length ? `${videos.length} vídeo${videos.length === 1 ? '' : 's'}` : '',
+          documents.length ? `${documents.length} documento${documents.length === 1 ? '' : 's'}` : '',
+        ].filter(Boolean).join(' · ')
         const scheduled = post.scheduledAt ? parseISO(post.scheduledAt) : null
         const overdue = Boolean(scheduled && isPast(scheduled) && post.status !== 'published' && post.status !== 'archived')
         const customColor = !isDefaultPostColor(post.color)
@@ -316,10 +325,11 @@ export function BoardListView({
         >
           <td role="gridcell" className="board-list-title-cell"><div className="board-list-select">
             <input type="checkbox" checked={selected.has(post.id)} onChange={event => toggle(post.id, event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey, listPosts.map(item => item.id))} aria-label={`Seleccionar ${post.title || 'publicación'}`} />
+            {thumbnail && <img className="board-list-thumbnail" src={window.planner.media.imageUrl(thumbnail.id)} alt="" title={thumbnail.name} loading="lazy" />}
             <div className="board-list-title-main">
               <button type="button" title={post.title || 'Publicación sin título'} onClick={() => { if (!onPickPost?.(post.id)) select(post.id) }}>{post.title || 'Publicación sin título'}</button>
               <div className="board-list-title-meta">
-                {post.media.length > 0 && <span className="board-list-media" title={`${post.media.length} ${post.media.length === 1 ? 'medio' : 'medios'}`}><ImageIcon size={10} />{post.media.length}</span>}
+                {post.media.length > 0 && <span className="board-list-media" title={mediaBreakdown || `${post.media.length} medio${post.media.length === 1 ? '' : 's'}`}><ImageIcon size={10} />{post.media.length}</span>}
                 {post.hashtags.length > 0 && <span className="board-list-tags" title={post.hashtags.map(tag => `#${tag}`).join(' ')}>{post.hashtags.slice(0, 2).map(tag => `#${tag}`).join(' ')}{post.hashtags.length > 2 ? '…' : ''}</span>}
                 {(dateMarks[post.id] || interestLevels[post.id]) && <PostMarks dateMark={dateMarks[post.id]} interestLevel={interestLevels[post.id]} />}
                 <MobileCardStatus state={mobilePublicationState} postId={post.id} detailLevel="discreet" />
