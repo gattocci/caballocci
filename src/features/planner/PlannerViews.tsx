@@ -22,7 +22,7 @@ import { persistCollectionScopePreference, readCollectionScopePreferences, resol
 import { useBoardList } from './useBoardList'
 import { useBoardLanes } from './useBoardLanes'
 import { useBoardSelection } from './useBoardSelection'
-import { runWithErrorReporting } from '../../app/errors'
+import { reportAppError, runWithErrorReporting } from '../../app/errors'
 import { postMatchesQuery, usePlanner } from '../../app/store'
 import { availableParsedFields, groupPayloadPosts, parsePostsFromText, readClipboardPayload, type ClipboardPostField, type ParsedPost } from '../../shared/clipboard-payload'
 import type { MediaAsset, Post, PostInput, PostStatus, WorkGroup } from '../../shared/types'
@@ -111,13 +111,19 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const dragIds = useRef<string[]>([])
   const [showArchivedPosts, setShowArchivedPosts] = useState(false)
   const [showCompressedPosts, setShowCompressedPosts] = useState(false)
-  const changePostCardColor = (post: Post, color: string) => runWithErrorReporting(async () => {
-    const targets = selected.size > 1 && selected.has(post.id) ? [...selected] : [post.id]
-    for (const id of targets) {
-      const target = allPosts.find(item => item.id === id)
-      if (target) await save({ ...target, color })
+  const changePostCardColor = async (post: Post, color: string) => {
+    try {
+      const targets = selected.size > 1 && selected.has(post.id) ? [...selected] : [post.id]
+      for (const id of targets) {
+        const target = allPosts.find(item => item.id === id)
+        if (target) await save({ ...target, color })
+      }
+      return true
+    } catch (error) {
+      reportAppError(error, 'No se pudo cambiar el color de las tarjetas')
+      return false
     }
-  }, 'No se pudo cambiar el color de las tarjetas')
+  }
   const changeCollectionColor = (group: WorkGroup, color: string) => runWithErrorReporting(
     () => saveWorkGroup({ ...group, color }),
     'No se pudo cambiar el color de la colección',
@@ -217,7 +223,9 @@ export function Board({ onEditSelection, onPickPost, pickMode = false, pickedPos
   const deleteBoardPost = (post: Post) => runWithErrorReporting(async () => {
     if (window.confirm(`¿Eliminar “${post.title || 'Publicación sin título'}”? Esta acción no se puede deshacer.`)) await remove(post.id)
   }, 'No se pudo eliminar la publicación')
-  const changeBoardPostStatus = (post: Post, status: Post['status']) => runWithErrorReporting(() => save({ ...post, status }), 'No se pudo cambiar la etapa')
+  const changeBoardPostStatus = async (post: Post, status: Post['status']) => {
+    try { await save({ ...post, status }); return true } catch (error) { reportAppError(error, 'No se pudo cambiar la etapa'); return false }
+  }
   const scopedWorkGroups = activeSpace ? workGroups.filter(group => group.space === activeSpace) : workGroups
   const { orderedGroups } = useWorkGroupOrder()
   const orderedScopedWorkGroups = orderedGroups(scopedWorkGroups)

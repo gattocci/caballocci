@@ -9,7 +9,7 @@ import { interestLevelLabels, interestLevelNames, type PostInterestLevel } from 
 import { withClipboardPayload } from '../../shared/clipboard-payload'
 import { AreaSelectionSurface } from './AreaSelectionSurface'
 import { MobileCardStatus, PostMarks, type MobilePublicationState } from './BoardCardDecorations'
-import { runWithErrorReporting } from '../../app/errors'
+import { reportAppError, runWithErrorReporting } from '../../app/errors'
 import { usePlanner } from '../../app/store'
 import { BoardContextMenu, BoardContextSelectionActions, BoardContextSeparator, BoardContextSubmenu } from './BoardContextMenu'
 import { PostCopyDialog } from './PostCopyDialog'
@@ -49,8 +49,8 @@ type BoardListViewProps = {
   onSchedule(ids: string[]): void
   onClearSchedule(ids: string[]): void
   onFormat(ids: string[], contentType: ContentType): void
-  onColor(post: Post, color: string): void
-  onStatus(post: Post, status: PostStatus): void
+  onColor(post: Post, color: string): void | Promise<unknown>
+  onStatus(post: Post, status: PostStatus): void | Promise<unknown>
   mobilePublicationState: MobilePublicationState | null
   includeArchived: boolean
   archivedCount: number
@@ -103,6 +103,8 @@ export function BoardListView({
   const [showStatuses, setShowStatuses] = useState(false)
   const [showInterest, setShowInterest] = useState(false)
   const [copyPosts, setCopyPosts] = useState<Post[]>([])
+  const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set())
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const [density, setDensity] = useState<BoardListDensity>(readDensity)
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const dateMarks = usePlanner(state => state.postDateMarks)
@@ -165,6 +167,35 @@ export function BoardListView({
     try { localStorage.setItem('caballocci.board-list-density', next) } catch { /* La preferencia es opcional. */ }
     return next
   })
+
+  const runRowsAction = async (ids: string[], action: () => void | Promise<unknown>) => {
+    const targets = ids.filter(Boolean)
+    if (!targets.length) return
+    setSavingIds(current => new Set([...current, ...targets]))
+    setRowErrors(current => {
+      const next = { ...current }
+      targets.forEach(id => { delete next[id] })
+      return next
+    })
+    let failed = false
+    try {
+      const result = await action()
+      failed = result === false
+    } catch (error) {
+      failed = true
+      // Los handlers de aplicación también registran errores globalmente; este
+      // aviso conserva el contexto concreto junto a las filas afectadas.
+      reportAppError(error, 'No se pudo guardar el cambio de la publicación')
+    }
+    if (failed) {
+      setRowErrors(current => ({ ...current, ...Object.fromEntries(targets.map(id => [id, 'No se pudo guardar; revisa el aviso general.'])) }))
+    }
+    setSavingIds(current => {
+      const next = new Set(current)
+      targets.forEach(id => next.delete(id))
+      return next
+    })
+  }
 
   const ariaSort = (sort: BoardListSort): 'ascending' | 'descending' | 'none' =>
     listSort === sort ? (listSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'
@@ -259,6 +290,8 @@ export function BoardListView({
           pickedPostIds.has(post.id) ? 'session-picked' : '',
           post.status === 'archived' ? 'is-archived' : '',
           customColor ? 'has-custom-color' : '',
+          savingIds.has(post.id) ? 'is-saving' : '',
+          rowErrors[post.id] ? 'has-row-error' : '',
         ].filter(Boolean).join(' ')
         return <tr
           data-area-select-id={post.id}
@@ -267,6 +300,7 @@ export function BoardListView({
           aria-rowindex={safeListPage * listPageSize + postIndex + 2}
           tabIndex={0}
           aria-selected={selected.has(post.id)}
+          aria-busy={savingIds.has(post.id)}
           aria-label={`Publicación: ${post.title || 'sin título'}`}
           className={rowClass}
           style={customColor ? { '--post-color': postAccentColor(post.color) } as CSSProperties : undefined}
@@ -290,6 +324,8 @@ export function BoardListView({
                 {(dateMarks[post.id] || interestLevels[post.id]) && <PostMarks dateMark={dateMarks[post.id]} interestLevel={interestLevels[post.id]} />}
                 <MobileCardStatus state={mobilePublicationState} postId={post.id} detailLevel="discreet" />
               </div>
+              {savingIds.has(post.id) && <span className="board-list-row-saving" aria-live="polite">Guardando…</span>}
+              {rowErrors[post.id] && <span className="board-list-row-error" role="alert" title={rowErrors[post.id]}>{rowErrors[post.id]}</span>}
             </div>
             <button
               type="button"
@@ -305,7 +341,7 @@ export function BoardListView({
           </div></td>
           <td role="gridcell">
             <label className="board-list-stage" style={{ '--stage-color': statusMeta[post.status].color } as CSSProperties} title={`Cambiar etapa de ${post.title || 'la publicación'}`}>
-              <select value={post.status} onChange={event => onStatus(post, event.target.value as PostStatus)} aria-label={`Etapa de ${post.title || 'la publicación'}`}>
+              <select value={post.status} disabled={savingIds.has(post.id)} onChange={event => { void runRowsAction([post.id], () => onStatus(post, event.target.value as PostStatus)) }} aria-label={`Etapa de ${post.title || 'la publicación'}`}>
                 {stageOptions(post).map(status => <option key={status} value={status}>{statusMeta[status].label}</option>)}
               </select>
             </label>
@@ -357,8 +393,9 @@ export function BoardListView({
       const close = closeContext
       const applyColor = (color: string) => {
         // `changePostCardColor` ya expande la acción a `actionIds` cuando hay selección.
-        onColor(context.post, color)
+        const post = context.post
         close()
+        void runRowsAction(actionIds, () => onColor(post, color))
       }
       return <BoardContextMenu x={context.x} y={context.y} label={`Acciones para ${context.post.title || 'publicación'}`}>
         <BoardContextSelectionActions
@@ -385,7 +422,7 @@ export function BoardListView({
         </div>}
         <button type="button" role="menuitem" aria-expanded={showStatuses} onClick={() => setShowStatuses(value => !value)}><MoreHorizontal size={14} />Etapa…</button>
         {showStatuses && <div className="board-context-statuses" role="group" aria-label="Etapa">
-          {stages.filter(status => status !== context.post.status && (status !== 'scheduled' || Boolean(context.post.scheduledAt))).map(status => <button type="button" key={status} onClick={() => { onStatus(context.post, status); close() }}>{statusMeta[status].label}</button>)}
+          {stages.filter(status => status !== context.post.status && (status !== 'scheduled' || Boolean(context.post.scheduledAt))).map(status => <button type="button" key={status} onClick={() => { const post = context.post; close(); void runRowsAction([post.id], () => onStatus(post, status)) }}>{statusMeta[status].label}</button>)}
         </div>}
         <button type="button" role="menuitem" aria-expanded={showColors} onClick={() => setShowColors(value => !value)}><span className={`board-context-color-icon${isDefaultPostColor(context.post.color) ? ' is-default' : ''}`} style={{ backgroundColor: isDefaultPostColor(context.post.color) ? 'transparent' : context.post.color }} />Color…</button>
         {showColors && <div className="board-context-color-options" role="group" aria-label="Colores de tarjeta">
