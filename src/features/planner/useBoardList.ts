@@ -18,15 +18,25 @@ type BoardListOptions = {
   pageSize?: number
 }
 
-function sortValue(post: Post, sort: BoardListSort, workGroups: WorkGroup[]) {
-  if (sort === 'title') return post.title.toLocaleLowerCase()
+function sortValue(post: Post, sort: BoardListSort, workGroups: WorkGroup[]): string | number {
+  if (sort === 'title') return post.title
   if (sort === 'status') return [...stages, 'archived' as Post['status']].indexOf(post.status)
   if (sort === 'format') return post.contentType
-  if (sort === 'collection') return workGroups.filter(group => group.postIds.includes(post.id)).map(group => group.name).join(', ').toLocaleLowerCase()
+  if (sort === 'collection') return workGroups.filter(group => group.postIds.includes(post.id)).map(group => group.name).join(', ')
   if (sort === 'destination') return post.distribution?.length
-    ? post.distribution.map(target => target.name).join(', ').toLocaleLowerCase()
-    : post.platforms.join(', ').toLocaleLowerCase()
+    ? post.distribution.map(target => target.name).join(', ')
+    : post.platforms.join(', ')
+  if (sort === 'created') return post.createdAt
+  if (sort === 'updated') return post.updatedAt
+  if (sort === 'color') return post.color || ''
+  if (sort === 'media') return post.media.length
+  if (sort === 'destinations') return post.distribution?.length || post.platforms.length
   return post.scheduledAt || '9999'
+}
+
+function compareValues(left: string | number, right: string | number) {
+  if (typeof left === 'number' && typeof right === 'number') return left - right
+  return String(left).localeCompare(String(right), 'es', { numeric: true, sensitivity: 'base' })
 }
 
 export function useBoardList({ posts, workGroups, status, format, group, from, to, sort, direction, page, includeArchived = false, pageSize = 75 }: BoardListOptions) {
@@ -44,10 +54,10 @@ export function useBoardList({ posts, workGroups, status, format, group, from, t
   ).sort((a, b) => {
     const left = sortValue(a, sort, workGroups)
     const right = sortValue(b, sort, workGroups)
-    const compared = left < right ? -1 : left > right ? 1 : 0
-    // Desempate estable por título: sin él, dos publicaciones con la misma
-    // fecha o etapa cambian de orden entre renders.
-    return (compared || a.title.localeCompare(b.title, 'es')) * (direction === 'asc' ? 1 : -1)
+    const compared = compareValues(left, right)
+    // Desempate estable por título, con orden natural y sin distinguir acentos.
+    const tie = a.title.localeCompare(b.title, 'es', { numeric: true, sensitivity: 'base' })
+    return (compared || tie) * (direction === 'asc' ? 1 : -1)
   }), [posts, status, format, group, from, to, sort, direction, workGroups, showArchived])
 
   const pageCount = Math.max(1, Math.ceil(listPosts.length / pageSize))

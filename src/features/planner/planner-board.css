@@ -26,6 +26,7 @@
 .board-list-filters .board-list-archived-toggle:has(input:disabled) { cursor: default; opacity: .7; }
 .board-list-filters .board-list-archived-toggle span { padding: 1px 6px; border-radius: 9px; background: #252c27; color: #c4cec7; font-size: 9px; font-weight: 700; }
 .board-list-view { min-width: 0; border: 1px solid #303a33; background: #131815; }
+.board-list-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
 .board-list-scroll { max-height: calc(100vh - 360px); min-height: 220px; overflow: auto; }
 .board-list-view table { width: 100%; min-width: 940px; border-collapse: collapse; table-layout: fixed; }
 .board-list-view thead { position: sticky; top: 0; z-index: 2; background: #1a201c; }

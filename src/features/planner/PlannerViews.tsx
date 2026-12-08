@@ -29,7 +29,7 @@ import './planner.css'
 import { AreaSelectionSurface } from './AreaSelectionSurface'
 
 const BOARD_LIST_PREFS_KEY = 'caballocci.board-list-prefs'
-const BOARD_LIST_SORTS: BoardListSort[] = ['title', 'status', 'format', 'collection', 'date', 'destination']
+const BOARD_LIST_SORTS: BoardListSort[] = ['title', 'status', 'format', 'collection', 'date', 'destination', 'created', 'updated', 'color', 'media', 'destinations']
 const BOARD_LIST_PAGE_SIZES = [25, 50, 75, 100]
 
 type BoardListPrefs = { sort: BoardListSort; direction: 'asc' | 'desc'; includeArchived: boolean; pageSize: number }

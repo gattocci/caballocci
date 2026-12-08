@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react'
 import { Archive, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronsRight, ClipboardCopy, Copy, FolderOpen, Image as ImageIcon, MoreHorizontal, Network, Rows3, Rows4, Trash2 } from 'lucide-react'
 import { format, formatDistanceToNow, isPast, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -15,7 +15,7 @@ import { BoardContextMenu, BoardContextSelectionActions, BoardContextSeparator, 
 import { PostCopyDialog } from './PostCopyDialog'
 import { stackContentIcon } from './BoardStacks'
 
-export type BoardListSort = 'title' | 'status' | 'format' | 'collection' | 'date' | 'destination'
+export type BoardListSort = 'title' | 'status' | 'format' | 'collection' | 'date' | 'destination' | 'created' | 'updated' | 'color' | 'media' | 'destinations'
 type BoardListSortDirection = 'asc' | 'desc'
 type BoardListDensity = 'compact' | 'comfortable'
 
@@ -104,13 +104,43 @@ export function BoardListView({
   const [showInterest, setShowInterest] = useState(false)
   const [copyPosts, setCopyPosts] = useState<Post[]>([])
   const [density, setDensity] = useState<BoardListDensity>(readDensity)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
   const dateMarks = usePlanner(state => state.postDateMarks)
   const interestLevels = usePlanner(state => state.postInterestLevels)
+
+  const restoreContextFocus = () => {
+    const target = returnFocusRef.current
+    returnFocusRef.current = null
+    if (target?.isConnected) target.focus()
+  }
+
+  const closeContext = () => {
+    setContext(null)
+    setShowColors(false)
+    setShowStatuses(false)
+    setShowInterest(false)
+    restoreContextFocus()
+  }
+
+  const openContext = (post: Post, x: number, y: number, trigger?: HTMLElement) => {
+    setShowColors(false)
+    setShowStatuses(false)
+    setShowInterest(false)
+    returnFocusRef.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    setContext({ post, x, y })
+  }
 
   useEffect(() => {
     if (!context) return
     const dismiss = () => setContext(null)
-    const onKeyDown = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') dismiss() }
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setContext(null)
+      setShowColors(false)
+      setShowStatuses(false)
+      setShowInterest(false)
+      restoreContextFocus()
+    }
     document.addEventListener('pointerdown', dismiss)
     document.addEventListener('keydown', onKeyDown)
     return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', onKeyDown) }
@@ -123,20 +153,6 @@ export function BoardListView({
   }, [listPage, listPageCount, setListPage])
 
   const changePageSize = (size: number) => { setListPageSize(size); setListPage(0) }
-
-  const closeContext = () => {
-    setContext(null)
-    setShowColors(false)
-    setShowStatuses(false)
-    setShowInterest(false)
-  }
-
-  const openContext = (post: Post, x: number, y: number) => {
-    setShowColors(false)
-    setShowStatuses(false)
-    setShowInterest(false)
-    setContext({ post, x, y })
-  }
 
   const changeSort = (sort: BoardListSort) => {
     setListSort(sort)
@@ -211,8 +227,9 @@ export function BoardListView({
       <strong>{query.trim() ? 'No hay publicaciones que coincidan' : archivedHint ? 'No hay publicaciones activas' : 'No hay publicaciones para estos filtros'}</strong>
       <span>{query.trim() ? 'Ajusta la búsqueda o los filtros para ver resultados.' : archivedHint ? `Hay ${archivedCount} archivadas; actívalas en el filtro para verlas.` : 'Ajusta la búsqueda o los filtros para ver resultados.'}</span>
     </div> : <>
-      <div className="board-list-scroll"><table aria-label="Publicaciones en lista"><thead><tr>
-        <th className="board-list-title-head" aria-sort={ariaSort('title')}>
+      <span className="board-list-sr-only" aria-live="polite" aria-atomic="true">{totalListPosts} resultados · página {safeListPage + 1} de {listPageCount} · {selected.size} seleccionadas</span>
+      <div className="board-list-scroll"><table role="grid" aria-label="Publicaciones en lista" aria-rowcount={totalListPosts + 1} aria-multiselectable="true"><thead><tr role="row">
+        <th role="columnheader" className="board-list-title-head" aria-sort={ariaSort('title')}>
           <span className="board-list-page-select">
             <input
               type="checkbox"
@@ -224,12 +241,12 @@ export function BoardListView({
             <button type="button" onClick={() => changeSort('title')}>Título {sortMark('title')}</button>
           </span>
         </th>
-        <th aria-sort={ariaSort('status')}><button type="button" onClick={() => changeSort('status')}>Etapa {sortMark('status')}</button></th>
-        <th aria-sort={ariaSort('format')}><button type="button" onClick={() => changeSort('format')}>Formato {sortMark('format')}</button></th>
-        <th aria-sort={ariaSort('collection')}><button type="button" onClick={() => changeSort('collection')}>Colección {sortMark('collection')}</button></th>
-        <th aria-sort={ariaSort('date')}><button type="button" onClick={() => changeSort('date')}>Fecha {sortMark('date')}</button></th>
-        <th aria-sort={ariaSort('destination')}><button type="button" onClick={() => changeSort('destination')}>Destinos {sortMark('destination')}</button></th>
-      </tr></thead><tbody>{visibleListPosts.map(post => {
+        <th role="columnheader" aria-sort={ariaSort('status')}><button type="button" onClick={() => changeSort('status')}>Etapa {sortMark('status')}</button></th>
+        <th role="columnheader" aria-sort={ariaSort('format')}><button type="button" onClick={() => changeSort('format')}>Formato {sortMark('format')}</button></th>
+        <th role="columnheader" aria-sort={ariaSort('collection')}><button type="button" onClick={() => changeSort('collection')}>Colección {sortMark('collection')}</button></th>
+        <th role="columnheader" aria-sort={ariaSort('date')}><button type="button" onClick={() => changeSort('date')}>Fecha {sortMark('date')}</button></th>
+        <th role="columnheader" aria-sort={ariaSort('destination')}><button type="button" onClick={() => changeSort('destination')}>Destinos {sortMark('destination')}</button></th>
+      </tr></thead><tbody>{visibleListPosts.map((post, postIndex) => {
         const memberships = workGroups.filter(group => group.postIds.includes(post.id))
         const targets = post.distribution?.length
           ? post.distribution.map(target => target.name)
@@ -246,15 +263,24 @@ export function BoardListView({
         return <tr
           data-area-select-id={post.id}
           key={post.id}
+          role="row"
+          aria-rowindex={safeListPage * listPageSize + postIndex + 2}
           tabIndex={0}
           aria-selected={selected.has(post.id)}
           aria-label={`Publicación: ${post.title || 'sin título'}`}
           className={rowClass}
           style={customColor ? { '--post-color': postAccentColor(post.color) } as CSSProperties : undefined}
+          onClick={event => {
+            if (!event.shiftKey) return
+            if ((event.target as HTMLElement).closest('button,input,select,textarea,a,[contenteditable="true"],.board-list-stage')) return
+            event.preventDefault()
+            event.stopPropagation()
+            toggle(post.id, true, listPosts.map(item => item.id))
+          }}
           onKeyDown={event => onRowKeyDown(event, post)}
-          onContextMenu={event => { event.preventDefault(); event.stopPropagation(); openContext(post, event.clientX, event.clientY) }}
+          onContextMenu={event => { event.preventDefault(); event.stopPropagation(); openContext(post, event.clientX, event.clientY, event.currentTarget) }}
         >
-          <td className="board-list-title-cell"><div className="board-list-select">
+          <td role="gridcell" className="board-list-title-cell"><div className="board-list-select">
             <input type="checkbox" checked={selected.has(post.id)} onChange={event => toggle(post.id, event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey, listPosts.map(item => item.id))} aria-label={`Seleccionar ${post.title || 'publicación'}`} />
             <div className="board-list-title-main">
               <button type="button" title={post.title || 'Publicación sin título'} onClick={() => { if (!onPickPost?.(post.id)) select(post.id) }}>{post.title || 'Publicación sin título'}</button>
@@ -273,28 +299,44 @@ export function BoardListView({
               onClick={event => {
                 event.stopPropagation()
                 const rect = event.currentTarget.getBoundingClientRect()
-                openContext(post, rect.right - 8, rect.bottom + 4)
+                openContext(post, rect.right - 8, rect.bottom + 4, event.currentTarget)
               }}
             ><MoreHorizontal size={15} /></button>
           </div></td>
-          <td>
+          <td role="gridcell">
             <label className="board-list-stage" style={{ '--stage-color': statusMeta[post.status].color } as CSSProperties} title={`Cambiar etapa de ${post.title || 'la publicación'}`}>
               <select value={post.status} onChange={event => onStatus(post, event.target.value as PostStatus)} aria-label={`Etapa de ${post.title || 'la publicación'}`}>
                 {stageOptions(post).map(status => <option key={status} value={status}>{statusMeta[status].label}</option>)}
               </select>
             </label>
           </td>
-          <td><span className="board-list-format">{(() => { const FormatIcon = stackContentIcon(post.contentType); return <><FormatIcon size={12} aria-hidden="true" />{contentLabels[post.contentType]}</> })()}</span></td>
-          <td className="board-list-collections">{memberships.length ? <>{memberships.slice(0, 2).map(group => <span className="board-list-collection" key={group.id} title={group.name} style={{ '--collection-color': group.color || '#6b756e' } as CSSProperties}>{group.name}</span>)}{memberships.length > 2 && <span className="board-list-collection board-list-collection-more" title={memberships.slice(2).map(group => group.name).join(', ')}>+{memberships.length - 2}</span>}</> : '—'}</td>
-          <td className={overdue ? 'board-list-date overdue' : 'board-list-date'}>
+          <td role="gridcell"><span className="board-list-format">{(() => { const FormatIcon = stackContentIcon(post.contentType); return <><FormatIcon size={12} aria-hidden="true" />{contentLabels[post.contentType]}</> })()}</span></td>
+          <td role="gridcell" className="board-list-collections">{memberships.length ? <>{memberships.slice(0, 2).map(group => <span className="board-list-collection" key={group.id} title={group.name} style={{ '--collection-color': group.color || '#6b756e' } as CSSProperties}>{group.name}</span>)}{memberships.length > 2 && <span className="board-list-collection board-list-collection-more" title={memberships.slice(2).map(group => group.name).join(', ')}>+{memberships.length - 2}</span>}</> : '—'}</td>
+          <td role="gridcell" className={overdue ? 'board-list-date overdue' : 'board-list-date'}>
             {scheduled ? <span title={format(scheduled, "d 'de' MMMM 'de' yyyy · HH:mm", { locale: es })}>{formatDistanceToNow(scheduled, { addSuffix: true, locale: es })}</span> : '—'}
           </td>
-          <td className="board-list-destinations" title={targets.length ? targets.join(', ') : undefined}>{targets.length ? <>{targets.slice(0, 2).map((name, index) => <span className="board-list-destination" key={`${name}-${index}`} title={name}>{name}</span>)}{targets.length > 2 && <span className="board-list-destination board-list-destination-more" title={targets.slice(2).join(', ')}>+{targets.length - 2}</span>}</> : '—'}</td>
+          <td role="gridcell" className="board-list-destinations" title={targets.length ? targets.join(', ') : undefined}>{targets.length ? <>{targets.slice(0, 2).map((name, index) => <span className="board-list-destination" key={`${name}-${index}`} title={name}>{name}</span>)}{targets.length > 2 && <span className="board-list-destination board-list-destination-more" title={targets.slice(2).join(', ')}>+{targets.length - 2}</span>}</> : '—'}</td>
         </tr>
       })}</tbody></table></div>
       <div className="board-list-pagination">
         <span>{totalListPosts === 0 ? '0' : `${rangeStart}–${rangeEnd}`} de {totalListPosts === 1 ? '1 publicación' : `${totalListPosts} publicaciones`} · página {safeListPage + 1} de {listPageCount}</span>
         <div>
+          <label className="board-list-page-size">Orden
+            <select value={listSort} onChange={event => changeSort(event.target.value as BoardListSort)} aria-label="Criterio de ordenación">
+              <option value="title">Título</option>
+              <option value="status">Etapa</option>
+              <option value="format">Formato</option>
+              <option value="collection">Colección</option>
+              <option value="date">Fecha programada</option>
+              <option value="created">Fecha de creación</option>
+              <option value="updated">Última modificación</option>
+              <option value="destination">Destinos</option>
+              <option value="destinations">Nº destinos</option>
+              <option value="media">Nº medios</option>
+              <option value="color">Color</option>
+            </select>
+          </label>
+          <button type="button" className="settings-button" title={listSortDirection === 'asc' ? 'Cambiar a descendente' : 'Cambiar a ascendente'} aria-label={listSortDirection === 'asc' ? 'Ordenar descendente' : 'Ordenar ascendente'} onClick={() => { setListSortDirection(current => current === 'asc' ? 'desc' : 'asc'); setListPage(0) }}>{listSortDirection === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}</button>
           <label className="board-list-page-size">Por página
             <select value={listPageSize} onChange={event => changePageSize(Number(event.target.value))} aria-label="Publicaciones por página">
               {[25, 50, 75, 100].map(size => <option key={size} value={size}>{size}</option>)}
@@ -314,7 +356,8 @@ export function BoardListView({
       const canArchive = actionIds.some(id => listPosts.find(post => post.id === id)?.status !== 'archived')
       const close = closeContext
       const applyColor = (color: string) => {
-        actionIds.forEach(id => { const target = listPosts.find(post => post.id === id); if (target) onColor(target, color) })
+        // `changePostCardColor` ya expande la acción a `actionIds` cuando hay selección.
+        onColor(context.post, color)
         close()
       }
       return <BoardContextMenu x={context.x} y={context.y} label={`Acciones para ${context.post.title || 'publicación'}`}>
