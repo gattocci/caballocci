@@ -54,6 +54,9 @@ export function OptionalIntegrations() {
   const [name, setName] = useState('')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editNote, setEditNote] = useState('')
   const [clock, setClock] = useState(Date.now())
 
   useEffect(() => {
@@ -121,8 +124,35 @@ export function OptionalIntegrations() {
     setNote('')
   }
 
+  const startEditingIntegration = (integration: OptionalIntegration) => {
+    setEditingId(integration.id)
+    setEditName(integration.name)
+    setEditNote(integration.note)
+  }
+
+  const cancelEditingIntegration = () => {
+    setEditingId(null)
+    setEditName('')
+    setEditNote('')
+  }
+
+  const updateIntegration = async () => {
+    if (!editingId) return
+    const trimmedName = editName.trim()
+    if (!trimmedName) return
+    await saveIntegrations(integrations.map(item => item.id === editingId
+      ? { ...item, name: trimmedName, note: editNote.trim() }
+      : item))
+    cancelEditingIntegration()
+  }
+
+  const editingIntegration = integrations.find(integration => integration.id === editingId) ?? null
+
   const removeIntegration = (id: string) => runWithErrorReporting(
-    () => saveIntegrations(integrations.filter(integration => integration.id !== id)),
+    async () => {
+      await saveIntegrations(integrations.filter(integration => integration.id !== id))
+      if (editingId === id) cancelEditingIntegration()
+    },
     'No se pudo quitar la integración opcional',
   )
 
@@ -191,9 +221,24 @@ export function OptionalIntegrations() {
               () => revealIntegration(integration),
               `No se pudo abrir la ubicación de ${integration.name}`,
             )}><FolderOpen size={15} /></button>
+            <button className="settings-button" title="Editar nombre y nota" aria-label={`Editar ${integration.name}`} disabled={saving} onClick={() => startEditingIntegration(integration)}>Editar</button>
           </div>
         </article>
       })}
+    </div>}
+    {editingIntegration && <div className="optional-integration-form">
+      <form className="optional-integration-editor" onSubmit={event => { event.preventDefault(); void runWithErrorReporting(updateIntegration, 'No se pudo actualizar la integración') }}>
+        <div className="optional-integration-icon editor">{editingIntegration.customIconDataUrl || editingIntegration.iconDataUrl ? <img src={editingIntegration.customIconDataUrl || editingIntegration.iconDataUrl} alt="" /> : <AppWindow size={26} />}</div>
+        <div className="optional-integration-editor-fields">
+          <strong className="optional-integration-edit-heading">Editar acceso rápido</strong>
+          <label><span>Nombre personalizado</span><input maxLength={80} value={editName} onChange={event => setEditName(event.target.value)} placeholder="Por ejemplo, Sincronizar archivos" /></label>
+          <label><span>Nota (opcional)</span><input maxLength={240} value={editNote} onChange={event => setEditNote(event.target.value)} placeholder="Describe para qué sirve" /></label>
+          <div className="settings-actions">
+            <button type="button" className="settings-button" disabled={saving} onClick={cancelEditingIntegration}>Cancelar</button>
+            <button type="submit" className="settings-button primary" disabled={saving || !editName.trim()}><Plus size={15} /> Guardar cambios</button>
+          </div>
+        </div>
+      </form>
     </div>}
     <div className="optional-integration-form">
       {selectedPath && <>

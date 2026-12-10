@@ -40,7 +40,7 @@
 .optional-integration-path{flex:none;margin-top:auto;padding-top:4px;min-height:0;color:#89958d;font-size:9px}
 .optional-integration-path summary{width:max-content;cursor:pointer}
 .optional-integration-path code{display:block;max-height:46px;margin-top:5px;overflow:auto;overflow-wrap:anywhere;color:#aab4ad;font:8px 'DM Mono',monospace}
-.optional-integration-card-actions{display:flex;flex:none;gap:7px;margin-top:0;padding-top:4px}
+.optional-integration-card-actions{display:flex;flex:none;flex-wrap:wrap;gap:7px;margin-top:0;padding-top:4px}
 .optional-integration-card-actions .settings-button{height:26px}
 .optional-integration-card-actions .settings-button.primary{flex:1;justify-content:center}
 .optional-integration-card-actions .integration-stop-button{flex:1;justify-content:center;border-color:#704b43;background:#30201d;color:#f0a08d}
@@ -48,6 +48,7 @@
 .optional-integration-card-actions .settings-button:disabled{opacity:.62}
 .optional-integration-form{margin-top:14px}
 .optional-integration-editor{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;max-width:620px;padding:14px;border:1px solid var(--line);border-radius:6px;background:#171c19}
+.optional-integration-edit-heading{color:#e0e7e2;font-size:12px}
 .optional-integration-icon.editor{width:44px;height:44px}
 .optional-integration-editor-fields{display:grid;gap:10px;min-width:0}
 .optional-integration-editor-fields>label{display:grid;gap:5px}
