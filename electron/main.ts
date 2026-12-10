@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, protocol, shell, Tray, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, shell, Tray, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
@@ -828,6 +828,7 @@ async function createWindow() {
 
 app.setAppUserModelId('com.caballocci.desktop')
 app.setName('caballocci')
+nativeTheme.themeSource = 'dark'
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
