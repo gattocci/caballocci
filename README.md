@@ -159,6 +159,9 @@ npm.cmd run dist:win    # instalador NSIS x64 en release/
 
 - [Contribuir](CONTRIBUTING.md)
 - [Guía para agentes](AGENTS.md)
+- [Guía visual](docs/GUIA-VISUAL.md)
+- [Implementación visual](docs/IMPLEMENTACION-VISUAL.md)
+- [Propuestas futuras](docs/PROPUESTAS-FUTURAS.md)
 - [Proceso de release](docs/RELEASING.md)
 - [Sincronización móvil y formatos de intercambio](docs/MOBILE-SYNC.md)
 - [Formato de las notas de versión](docs/RELEASE-NOTES.md)
