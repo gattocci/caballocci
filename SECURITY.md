@@ -8,8 +8,8 @@ Solo la última versión publicada recibe correcciones de seguridad.
 
 | Versión | Estado |
 | --- | --- |
-| `0.5.x` (actual) | Compatible |
-| `< 0.5` | Sin soporte |
+| `0.6.x` (actual) | Compatible |
+| `< 0.6` | Sin soporte |
 
 Si usas una versión anterior, actualiza desde **Ajustes → Actualizaciones → Buscar actualizaciones** antes de reportar un problema.
 
@@ -75,10 +75,12 @@ No hay un servicio de telemetría propio ni envío automático del contenido loc
 
 Antes de cada release se revisan las dependencias con:
 
-```powershell
-npm.cmd audit --omit=dev
-npm.cmd audit
+```bash
+npm audit --omit=dev
+npm audit
 ```
+
+En Windows, si `npm` no resuelve, usa `npm.cmd`.
 
 No ejecutes `npm audit fix --force` sin revisar los cambios mayores que propone.
 
