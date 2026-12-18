@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Política de seguridad
+    url: https://github.com/gattocci/caballocci/blob/main/SECURITY.md
+    about: Para vulnerabilidades explotables, usa el canal privado descrito en SECURITY.md en lugar de un issue público.
+  - name: Guía para agentes
+    url: https://github.com/gattocci/caballocci/blob/main/AGENTS.md
+    about: Convenciones, comandos en Windows/Linux, evidencia sin visión y cómo reportar incidencias.
+  - name: Cómo contribuir
+    url: https://github.com/gattocci/caballocci/blob/main/CONTRIBUTING.md
+    about: Requisitos, flujo de trabajo y checklist antes de abrir un PR.

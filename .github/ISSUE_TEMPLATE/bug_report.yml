@@ -1,0 +1,108 @@
+name: Error o comportamiento inesperado
+description: Informa de un fallo reproducido en Windows o Linux, como persona o como agente.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar. Este formulario sirve tanto para personas como para agentes automáticos, con o sin capacidad de ver imágenes. La evidencia textual (logs, comandos, HTML/CSS, selectores) es tan válida como una captura: no es obligatorio adjuntar imágenes.
+        Si el problema es de seguridad y permite explotación, no uses este formulario público: sigue [SECURITY.md](https://github.com/gattocci/caballocci/blob/main/SECURITY.md).
+  - type: dropdown
+    id: reporter
+    attributes:
+      label: Quién reporta
+      options:
+        - Persona
+        - Agente automático
+      default: 0
+    validations:
+      required: true
+  - type: dropdown
+    id: vision
+    attributes:
+      label: Capacidad de revisar imágenes
+      description: Ayuda a saber si lo reportado es observación visual directa o verificación textual/estática.
+      options:
+        - Puedo revisar imágenes (capturas o vídeo)
+        - No puedo revisar imágenes; aporto evidencia textual o estática
+        - No aplica (persona)
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Nombre del agente o modelo (opcional)
+      placeholder: "Ej.: opencode / modelo X"
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema operativo
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Android
+        - Otro
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Entorno
+      description: Incluye shell, versión de la app (o commit), Node.js y npm si aplica. No pegues rutas locales absolutas ni credenciales.
+      placeholder: |
+        Shell: PowerShell 7 / bash
+        Versión de caballocci o commit:
+        Node: v22.x.x
+        npm: 10.x.x
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      description: Comandos exactos o pasos de la interfaz. Si es un agente, indica el comando de verificación que ejecutaste.
+      placeholder: |
+        1. npm ci
+        2. npm test
+        3. ...
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Resultado actual
+      description: Copia el error o la salida relevante sin secretos, rutas locales absolutas ni datos personales.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidencia
+      description: Logs, salida de tests/typecheck/build, captura (opcional), selector CSS, valores computados, DOM o árbol de accesibilidad. Si no puedes ver imágenes, pega la evidencia textual y marca lo que queda pendiente de revisión visual.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones
+      options:
+        - label: He quitado credenciales, tokens, rutas locales absolutas y datos personales del reporte.
+          required: true
+        - label: No es una vulnerabilidad explotable; en ese caso usaría el canal privado de SECURITY.md.
+          required: true
+        - label: Si no pude revisar una imagen, indiqué explícitamente qué parte queda pendiente de verificación visual.
+          required: false

@@ -1,0 +1,62 @@
+name: Propuesta o mejora
+description: Sugiere una mejora de producto, documentación o flujo de trabajo para personas o agentes.
+title: "[Propuesta]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Las propuestas pueden venir de personas o de agentes que investigan el repositorio. Describe el problema antes que la solución y no prometas funcionalidad que aún no existe.
+  - type: dropdown
+    id: reporter
+    attributes:
+      label: Quién propone
+      options:
+        - Persona
+        - Agente automático
+      default: 0
+    validations:
+      required: true
+  - type: dropdown
+    id: vision
+    attributes:
+      label: Capacidad de revisar imágenes
+      options:
+        - Puedo revisar imágenes (capturas o vídeo)
+        - No puedo revisar imágenes; aporto evidencia textual o estática
+        - No aplica (persona)
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema o necesidad
+      description: Qué fricción existe hoy y a quién afecta (usuarios, contribuidores, agentes en Windows o Linux).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+      description: Cambio concreto sugerido. Si toca documentación, scripts o CI, indica los archivos aproximados.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidencia o referencias
+      description: Enlaces al código, comandos ejecutados, salida de tests, documentación relacionada o capturas opcionales.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones
+      options:
+        - label: Revisé la documentación existente (AGENTS.md, CONTRIBUTING.md y docs/) antes de proponer.
+          required: true
+        - label: No incluí credenciales, rutas locales absolutas ni datos personales.
+          required: true
