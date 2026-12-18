@@ -17,6 +17,7 @@ import { registerPostsIpcHandlers } from './posts-ipc-handlers'
 import { validateArgumentCount, validateClipboardWrite, validateId, validateNoArguments } from './ipc-validation'
 import { UpdateManager } from './updater'
 import { createStartupSplashWindow } from './splash'
+import { AUTOSTART_REGISTRY_NAME, LEGACY_AUTOSTART_REGISTRY_NAME, createAutostartController } from './autostart'
 
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
@@ -910,12 +911,47 @@ function startCaballocci() {
   }
   database = new PlannerDatabase(databasePath, wasmPath, backupsDirectory)
   await database.init()
+  const autostartExecPath = process.platform === 'linux' && process.env.APPIMAGE ? process.env.APPIMAGE : process.execPath
+  const autostart = createAutostartController({
+    platform: process.platform,
+    isPackaged: app.isPackaged,
+    execPath: autostartExecPath,
+    homeDir: os.homedir(),
+    xdgConfigHome: process.env.XDG_CONFIG_HOME,
+    loginItem: {
+      isEnabled: () => {
+        const settings = app.getLoginItemSettings({ path: autostartExecPath })
+        // En Windows, `openAtLogin` ignora la desactivación hecha desde el
+        // Administrador de tareas; `executableWillLaunchAtLogin` sí la respeta.
+        return process.platform === 'win32'
+          ? settings.executableWillLaunchAtLogin ?? settings.openAtLogin
+          : settings.openAtLogin
+      },
+      setEnabled: enabled => {
+        if (process.platform === 'win32') {
+          app.setLoginItemSettings({ openAtLogin: enabled, enabled, path: autostartExecPath, name: AUTOSTART_REGISTRY_NAME })
+        } else {
+          app.setLoginItemSettings({ openAtLogin: enabled })
+        }
+      },
+      clearLegacy: process.platform === 'win32'
+        ? () => { app.setLoginItemSettings({ openAtLogin: false, name: LEGACY_AUTOSTART_REGISTRY_NAME }) }
+        : undefined,
+    },
+  })
   const storedPreferences = database.listPreferences()
   closeToTrayEnabled = storedPreferences[closeToTrayPreferenceKey] !== 'false'
   autostartEnabled = storedPreferences[autostartPreferenceKey] === 'true'
-  if (process.platform === 'win32') {
-    try { app.setLoginItemSettings({ openAtLogin: autostartEnabled }) } catch (error) { console.error('No se pudo aplicar el inicio automático con Windows:', error) }
+  // El sistema operativo manda: si el usuario desactivó caballocci desde el
+  // Administrador de tareas, no se vuelve a activar al abrir la aplicación.
+  const syncAutostartFromSystem = () => {
+    if (!autostart.isSupported()) return
+    const osState = autostart.isEnabled()
+    if (osState === autostartEnabled) return
+    autostartEnabled = osState
+    database.savePreferences({ [autostartPreferenceKey]: String(autostartEnabled) })
   }
+  syncAutostartFromSystem()
   try { createTray() } catch (error) { console.error('No se pudo crear el icono de bandeja:', error) }
   try {
     if (!globalShortcut.register('CommandOrControl+Alt+N', () => openQuickNoteInAppOrWindow())) {
@@ -969,7 +1005,15 @@ function startCaballocci() {
     if (!/^caballocci\.[a-z0-9._-]+$/i.test(key)) throw new TypeError('Preferencia invalida')
     database.removePreference(key)
   })
-  handle('settings:get-behavior', withoutArguments(() => ({ closeToTray: closeToTrayEnabled, autostart: autostartEnabled })))
+  const behaviorState = () => ({
+    closeToTray: closeToTrayEnabled,
+    autostart: autostartEnabled,
+    autostartSupported: autostart.isSupported(),
+  })
+  handle('settings:get-behavior', withoutArguments(() => {
+    syncAutostartFromSystem()
+    return behaviorState()
+  }))
   handle('settings:set-behavior', args => {
     validateArgumentCount(args, 1)
     const value = args[0]
@@ -979,16 +1023,21 @@ function startCaballocci() {
     const nextAutostart = candidate.autostart
     if (nextCloseToTray !== undefined && typeof nextCloseToTray !== 'boolean') throw new TypeError('closeToTray debe ser booleano')
     if (nextAutostart !== undefined && typeof nextAutostart !== 'boolean') throw new TypeError('autostart debe ser booleano')
-    if (nextCloseToTray !== undefined) closeToTrayEnabled = nextCloseToTray
-    if (nextAutostart !== undefined) autostartEnabled = nextAutostart
-    database.savePreferences({ [closeToTrayPreferenceKey]: String(closeToTrayEnabled), [autostartPreferenceKey]: String(autostartEnabled) })
-    if (nextAutostart !== undefined && process.platform !== 'linux') {
-      try { app.setLoginItemSettings({ openAtLogin: autostartEnabled }) } catch (error) {
+    if (nextAutostart !== undefined) {
+      if (!autostart.isSupported()) throw new Error('El inicio automático no está disponible en esta plataforma.')
+      try {
+        autostartEnabled = autostart.setEnabled(nextAutostart)
+      } catch (error) {
         console.error('No se pudo actualizar el inicio automático:', error)
         throw new Error('El sistema no pudo guardar el inicio automático.')
       }
     }
-    return { closeToTray: closeToTrayEnabled, autostart: autostartEnabled }
+    if (nextCloseToTray !== undefined) closeToTrayEnabled = nextCloseToTray
+    database.savePreferences({ [closeToTrayPreferenceKey]: String(closeToTrayEnabled), [autostartPreferenceKey]: String(autostartEnabled) })
+    if (nextAutostart !== undefined && autostartEnabled !== nextAutostart) {
+      throw new Error('El sistema no aplicó el inicio automático. Revísalo en la configuración de inicio de sesión.')
+    }
+    return behaviorState()
   })
   handle('files:read-text', async args => {
     if (args.length !== 0) throw new TypeError('Argumento IPC no valido: files.readText')

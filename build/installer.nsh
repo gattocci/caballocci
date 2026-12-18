@@ -50,3 +50,17 @@ FunctionEnd
 !macroend
 
 !endif
+
+!ifdef BUILD_UNINSTALLER
+
+; Limpia el inicio automático creado por app.setLoginItemSettings.
+; Mantener sincronizado con AUTOSTART_REGISTRY_NAME en electron/autostart.ts.
+!macro customUnInstall
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "caballocci"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "caballocci"
+  ; Versiones anteriores usaban el AppUserModelId como nombre de valor.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.caballocci.desktop"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "com.caballocci.desktop"
+!macroend
+
+!endif
