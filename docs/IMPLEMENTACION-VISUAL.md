@@ -166,20 +166,20 @@ No hay paquete `@caballocci/ui`, Storybook, Chromatic, tokens JSON publicados ni
 
 ### Comandos repo
 
-Windows repo pide `npm.cmd`; en entornos sin `npm.cmd`, `npm` equivalente si funciona.
+En Linux/macOS usar `npm` y `npx`. En Windows `npm` suele funcionar; si el shim falla, usar `npm.cmd` y `npx.cmd`.
 
-```powershell
-npm.cmd run typecheck
-npm.cmd test
-npm.cmd run build
+```bash
+npm run typecheck
+npm test
+npm run build
 ```
 
 Build móvil:
 
-```powershell
-Set-Location companion-apps\mobile-sync
-npm.cmd run build
-npx.cmd cap sync android   # cuando proceda; no publicar ni pushear
+```bash
+cd companion-apps/mobile-sync
+npm run build
+npx cap sync android   # cuando proceda; no publicar ni pushear
 ```
 
 No ejecutar `npm audit fix --force`. No publicar tags/releases sin confirmación. No incluir rutas locales absolutas, credenciales ni URLs intranet. Docs en español; identificadores/commits en inglés.
@@ -191,7 +191,7 @@ No ejecutar `npm audit fix --force`. No publicar tags/releases sin confirmación
 - `.board-list-pagination flex-wrap`; `.board-list-pagination > div flex-wrap`.
 - Celdas Lista `td`; contenido flex en `.board-list-collections-content`, `.board-list-destinations-content`.
 - Editar acceso rápido name/note; `id`,`path`,icons preservados; maxLength; persistencia.
-- No screenshot no se afirma verificación pixel. No imagen no se afirma inspección visual.
+- No screenshot no se afirma verificación pixel. No imagen no se afirma inspección visual. Si no se pueden ver imágenes, aportar evidencia textual/estática (selectores, CSS computado, DOM, accesibilidad, logs) y marcar lo visual como pendiente; las capturas son opcionales.
 - `docs/board-list-pendientes.md` conserva pendientes no implementados.
 
 ### Visual regression recomendada

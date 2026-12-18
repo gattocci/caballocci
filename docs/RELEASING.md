@@ -2,7 +2,7 @@
 
 Estado: proceso operativo vigente; revisado el 2026-12-18 (base **v0.6.0**).
 
-Checklist operativo para publicar una versión de caballocci. El escritorio y la app Android complementaria **comparten el mismo número de versión**, así que siempre se bumpean juntos.
+Checklist operativo para publicar una versión de caballocci. El escritorio y la app Android complementaria **comparten el mismo número de versión**, así que siempre se bumpean juntos. Los comandos de ejemplo usan `npm` y funcionan en Linux/macOS; en Windows, si el shim falla, usa `npm.cmd`/`npx.cmd`. El paso 2 conserva la variante PowerShell 5.1 para evitar problemas de codificación.
 
 Para el formato del cuerpo del release, ver [Formato de las notas de versión](RELEASE-NOTES.md). Este documento cubre cómo llegar hasta el release publicado.
 
@@ -50,6 +50,8 @@ cmd.exe /c "npx.cmd --yes auto-changelog --stdout --template keepachangelog --co
 - `--sort-commits date-desc` conserva el orden cronológico inverso que ya usa el archivo.
 - Redirigir con `cmd.exe /c` y `>` (no con el `>` de PowerShell 5.1) para evitar UTF-16/texto dañado con acentos.
 
+En Linux/macOS, el equivalente sin PowerShell es `npx --yes auto-changelog --stdout --template keepachangelog --commit-limit false --sort-commits date-desc --latest-version X.Y.Z > "$TMPDIR/changelog.md"` (o un archivo temporal local).
+
 Copiar el bloque `## [vX.Y.Z](...compare/vPREV...vX.Y.Z)` completo (hasta el siguiente `## `) y pegarlo justo encima de la sección `vPREV` en `CHANGELOG.md`. Añadir ` - AAAA-MM-DD` al final del encabezado: `auto-changelog` no conoce la fecha hasta que existe el tag.
 
 ## 3. Escribir las notas del release
@@ -65,14 +67,16 @@ Crear `release/caballocci-vX.Y.Z-release-notes.md`. La carpeta `release/` está 
 
 Todos deben terminar con código 0:
 
-```powershell
-npm.cmd run typecheck
-npm.cmd test
-npm.cmd run build
+```bash
+npm run typecheck
+npm test
+npm run build
 node scripts/verify-release.mjs vX.Y.Z
-npm.cmd audit --omit=dev
-npm.cmd audit
+npm audit --omit=dev
+npm audit
 ```
+
+En Windows, si `npm` no resuelve, usa `npm.cmd`.
 
 `verify-release.mjs` comprueba que la etiqueta coincide con `package.json`. Los `audit` siguen la política de [SECURITY.md](../SECURITY.md): revisar los hallazgos y no aplicar `npm audit fix --force` sin revisar los cambios mayores.
 

@@ -146,9 +146,9 @@ Formatos: Reel, Carrusel, Historia, Publicación, Hilo. Destinos conocidos inclu
 - [ ] **Contenido:** sin título; sin color; imagen, vídeo o documento; colecciones; destinos; etiquetas; `+N`; nombres largos; varias páginas; `PostMarks`; móvil; programadas; publicadas.
 - [ ] **Densidad y scroll:** `Comfortable` y `compact`; scroll horizontal y vertical; primeras columnas y cabeceras `sticky`; truncado y tooltip; paginación y filtros en pantallas estrechas.
 - [ ] **Teclado y accesibilidad:** teclado; restauración de foco; `Escape`; clic fuera; `aria-*`; contraste; lector de pantalla si procede; `prefers-reduced-motion` al añadir animación nueva; lectura en español.
-- [ ] **Salida esperada:** inventario con captura, síntoma, causa CSS o de renderer, selector, pasos, viewport y antes/después. No silenciar tests ni convertir la revisión en un rediseño fuera de alcance.
-- [ ] **Móvil:** build separado; Android real; permiso SAF; safe areas; offline; reintentos; capturas.
-- [ ] **Cierre:** no añadir imágenes externas, enlaces `javascript:` ni rutas locales absolutas en documentación o notas; no afirmar verificación píxel sin captura ni inspección visual sin revisar la imagen.
+- [ ] **Salida esperada:** inventario con captura, síntoma, causa CSS o de renderer, selector, pasos, viewport y antes/después. Si quien revisa no puede ver imágenes, basta evidencia textual/estática equivalente (selector, CSS computado, DOM, árbol de accesibilidad, logs) marcando explícitamente los ítems como **pendientes de revisión visual**. No silenciar tests ni convertir la revisión en un rediseño fuera de alcance.
+- [ ] **Móvil:** build separado; Android real; permiso SAF; safe areas; offline; reintentos; capturas o evidencia textual equivalente con lo visual pendiente señalado.
+- [ ] **Cierre:** no añadir imágenes externas, enlaces `javascript:` ni rutas locales absolutas en documentación o notas; no afirmar verificación píxel sin captura revisada ni inspección visual sin revisar la imagen; no exigir capturas como única evidencia válida.
 
 ## 9. Checklist para replicar el estilo
 
