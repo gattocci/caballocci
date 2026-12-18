@@ -1,5 +1,7 @@
 # Proceso de release
 
+Estado: proceso operativo vigente; revisado el 2026-12-18 (base **v0.6.0**).
+
 Checklist operativo para publicar una versión de caballocci. El escritorio y la app Android complementaria **comparten el mismo número de versión**, así que siempre se bumpean juntos.
 
 Para el formato del cuerpo del release, ver [Formato de las notas de versión](RELEASE-NOTES.md). Este documento cubre cómo llegar hasta el release publicado.

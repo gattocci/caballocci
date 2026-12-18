@@ -1,5 +1,7 @@
 # Aplicación móvil y sincronización
 
+Estado: contrato implementado y vigente en **v0.6.0**; revisado el 2026-12-18.
+
 ## Decisiones y semántica
 
 La aplicación de escritorio conserva la fuente de verdad: publicaciones, destinos, texto, orden multimedia e historial viven en SQL.js local. Android recibe un snapshot de lectura y no abre ni modifica la base de datos de escritorio.

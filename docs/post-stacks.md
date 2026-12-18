@@ -1,6 +1,6 @@
 # Pilas de publicaciones en el tablero — plan de diseño
 
-Estado: **implementado en `feature/10Nov26`** (migraciones `v34` y `v36` + persistencia + store + UI del tablero). Semántica como la aprobada (§10, §9); notas de implementación en §11.
+Estado: implementado y vigente en **v0.6.0** (migraciones `v34` y `v36` + persistencia + store + UI del tablero); revisado el 2026-12-18. Semántica aprobada (§9 y §10); notas de implementación en §11.
 
 ## 1. Semántica
 
@@ -20,7 +20,7 @@ Estado: **implementado en `feature/10Nov26`** (migraciones `v34` y `v36` + persi
 3. Nombre opcional; si no se define, se identifica por la tarjeta superior.
 4. Contador de columna = publicaciones, no pilas.
 
-### Generalización (punto 2 del usuario)
+### Generalización de la salida de columna o espacio
 
 **Toda salida de la columna o del espacio desapila.** Esto incluye:
 
@@ -66,7 +66,7 @@ CREATE INDEX IF NOT EXISTS posts_stack_idx ON posts(stack_id);
 - **Selección en la pila cerrada**: borde amarillo y check en la tarjeta superior, como cualquier publicación; las capas traseras no cambian de color. El checkbox selecciona **todos** los miembros (las operaciones masivas aplican a la pila entera).
 - **Selección dentro de la lista expandida**: check por tarjeta, igual que publicaciones sueltas.
 
-### Drop sobre tarjetas vs. sobre columna (punto 1 del usuario)
+### Drop sobre tarjetas vs. sobre columna
 
 - El tablero hoy solo admite drop sobre la columna (resalte amarillo discontinuo + hueco de inserción). Con las tarjetas como zonas de drop:
   - **Arrastrar sobre el centro de una tarjeta** de la misma columna → se **apaga el resalte de columna** y se resalta **solo esa tarjeta** con capas fantasma detrás (indicador de apilado). El resalte y el hueco de inserción **nunca conviven** sobre la misma zona.
@@ -75,7 +75,7 @@ CREATE INDEX IF NOT EXISTS posts_stack_idx ON posts(stack_id);
   - El fantasma de arrastre muestra el conteo cuando hay varias seleccionadas (ya existe el patrón `data-count` en `.board-drag-ghost`).
   - **Sin parpadeo** entre «hueco de inserción» y «resalte de apilado» al mover el cursor entre tarjetas: regiones de decisión mutuamente excluyentes (centro = apilar; resto = columna), con histéresis implícita del umbral de zona (se evalúa `onPointerMove`/`onDragOver` una vez por frame, no por píxel).
 
-### Combinar pilas (punto 4 del usuario)
+### Combinar pilas
 
 Al soltar:
 
@@ -84,7 +84,7 @@ Al soltar:
 - publicaciones sueltas sobre una pila → se añaden al final de la pila;
 - cualquier fusión que deje una pila de un único miembro lo desapila (invariante §3).
 
-### Mover la pila (punto 2 del usuario)
+### Mover la pila de columna
 
 - Arrastrar **la pila cerrada** (o su checkbox con todos los miembros seleccionados) a otra columna mueve **todas las tarjetas juntas** — siguen apiladas en la columna destino. Mover a otro espacio las desapila a **todas** (salen del espacio).
 - Desde la vista expandida, arrastrar un miembro concreto **desapila solo a ese miembro** (a la columna actual, a otra columna o a otro espacio).
@@ -98,7 +98,7 @@ Sin tipos de undo nuevos: `Post` lleva `stackId`/`stackPosition` y `save` regist
 - Desapilar → `batch` «Desapilar publicación».
 - Reordenar → `batch` «Reordenar pila».
 - Mover pila de columna → `batch` «Mover pila a otra columna».
-- **Auto-disolución en el mismo `batch` que la causa** (punto 6 del usuario): si borrar/cambiar estado/mover a otro espacio renumera o disuelve una pila, el borrado y la renumeración/disolución van en el **mismo `batch`** — deshacer restaura tanto los miembros como sus posiciones.
+- **Auto-disolución en el mismo `batch` que la causa:** si borrar, cambiar de estado o mover a otro espacio renumera o disuelve una pila, el borrado y la renumeración o disolución van en el **mismo `batch`**; deshacer restaura tanto los miembros como sus posiciones.
 
 ## 6. Implementación técnica
 
@@ -146,7 +146,7 @@ Migración v34; tipos `Post.stackId/stackPosition`; `PostsRepository` escribe y 
 - Archivos sincronizados al móvil con semántica de pila (siguen siendo posts independientes).
 - Multi-selección dentro de la pila expandida (MVP: una a la vez).
 
-## 9. Puntos resueltos (añadidos por el usuario)
+## 9. Decisiones cerradas
 
 1. **Drop sobre tarjetas vs. columna**: tarjeta como zona de drop en su centro (misma columna), apaga el resalte de columna, resalta esa tarjeta con capas fantasma; fuera del centro, comportamiento actual; otra columna nunca apila; fantasma muestra N si varias seleccionadas. Exclusión mutua para no parpadear.
 2. **Toda salida de columna/espacio desapila**: status, espacio (`movePostsToSpace`), archivar, y cambios automáticos del programador. Un único funnel en `save`.
@@ -158,7 +158,7 @@ Migración v34; tipos `Post.stackId/stackPosition`; `PostsRepository` escribe y 
 8. **Selección visual**: pila seleccionada = borde amarillo + check en la superior; capas traseras sin cambios.
 9. **Parpadeo selección vs. apilado**: zonas de drop mutuamente excluyentes (§4).
 
-## 10. Resoluciones (preguntas del plan original)
+## 10. Resoluciones del plan original
 
 1. Drag de pila cerrada entre columnas → **mueve la pila entera** (confirmado).
 2. Expansión **en flujo** (confirmado).
@@ -169,7 +169,7 @@ Migración v34; tipos `Post.stackId/stackPosition`; `PostsRepository` escribe y 
 7. **Chip único `Layers` + contador** junto a «Reel» (no separado).
 8. **Contador de columna cuenta publicaciones**.
 
-## 11. Notas de implementación (feature/10Nov26)
+## 11. Notas de implementación
 
 - El tablero agrupa por `stack_id` al pintar cada columna; la pila ocupa el lugar de su superior. Si un filtro (búsqueda) deja visible a un único miembro, se pinta como tarjeta suelta (nunca «pila de 1»).
 - Pilas de 1 miembro se disuelven solas en todas las operaciones (renumeración central `renumberStackMembers` y en `save`).
@@ -178,5 +178,5 @@ Migración v34; tipos `Post.stackId/stackPosition`; `PostsRepository` escribe y 
 - `stackPosts` fusiona pilas arrastradas al final de la destino conservando su orden relativo; desapila al arrastrar fuera de la lista expandida (mismo comportamiento sea en la misma columna o entre columnas).
 - **Nombres de pila (migración `v36`)**: `posts.stack_name` nullable. El nombre se guarda en cada miembro (misma duplicación controlada que `stack_id`), se edita en la cabecera de la pila expandida (`renameStack`) y se limpia al desapilar, al salir de la columna/espacio o al disolverse la pila. Sin nombre, la tarjeta superior sigue identificando la pila.
 - **Archivadas**: las pilas archivadas se agrupan en una sola tarjeta con su nombre, listan sus miembros y se restauran como unidad a la etapa elegida (`moveWithStacks` con todos los miembros conserva la pila). La sección pagina de 6 en 6.
-- Verificado con `test/electron/post-stacks.test.mts` (round-trip de v34/v36 + repositorio) y `npm test` (104/104).
+- Verificado con `test/electron/post-stacks.test.mts` (round-trip de v34/v36 + repositorio) y la suite de pruebas.
 

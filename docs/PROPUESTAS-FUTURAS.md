@@ -1,234 +1,211 @@
 # Propuestas futuras: móvil, intercambio y sincronización
 
-**Estado:** documento de propuesta; nada de esta página describe funcionalidad implementada. No se han añadido contratos runtime, migraciones, endpoints, eventos, VPN ni apps.
+**Estado:** documento de propuestas vigente para **v0.6.0**, revisado el 2026-12-18. Ninguna de estas propuestas se ha añadido al código: no hay contratos runtime, migraciones, endpoints, eventos, VPN ni apps nuevas por ellas.
 
 **Base actual:** `docs/MOBILE-SYNC.md`, `docs/PROGRAMACION-AUTOMATICA.md`, `docs/GUIA-VISUAL.md`, `docs/IMPLEMENTACION-VISUAL.md`, `docs/board-list-pendientes.md`.
 
-## Cambios ya hechos en el cambio actual
+## Resumen de propuestas
 
-### Pequeños / verificables
-
-- `nativeTheme.themeSource = 'dark'` en Electron.
-- `color-scheme: dark` global.
-- `flex-wrap` en paginación Lista + acciones.
-- Celdas `td` conservan `table-cell`; contenido flex/truncado va en hijos `.board-list-collections-content`, `.board-list-destinations-content`.
-- Accesos rápidos: acción **Editar**, formulario **Editar acceso rápido**, cambiar `name` + `note`; `maxLength` 80/240; conservar `id`, `path`, `iconDataUrl`, `customIconDataUrl`, proceso y resto. `note` se presenta como nota/descripción; no se pierde al editar.
-- Documentación `docs/GUIA-VISUAL.md`, `docs/IMPLEMENTACION-VISUAL.md`, esta página.
-- Verificación typecheck + tests + build + inspección renderer/DOM en sesión aislada. No verificación pixel ni Android real. La imagen no pudo ser inspeccionada por el modelo.
-
-### Medio / grande restante
-
-No se implementan aquí. Las secciones siguientes recogen alcance, arquitectura, preguntas y criterios de aceptación para decidir por separado.
+| Propuesta | Estado | Coste | Riesgo | Punto de partida |
+| --- | --- | --- | --- | --- |
+| Revisión visual completa | Pendiente; la matriz vive en la guía visual | Medio | Bajo si se limita a capturas y correcciones CSS; alto si deriva en un rediseño | [GUIA-VISUAL.md](GUIA-VISUAL.md), sección 8; [board-list-pendientes.md](board-list-pendientes.md) |
+| Porteo móvil Android completo | Pendiente de decisión; opciones A–D en la sección 2 | Grande | Alto | [MOBILE-SYNC.md](MOBILE-SYNC.md); sección 2 |
+| Crear publicaciones e ideas desde Android y ofrecerlas al PC | Pendiente; primera fase del porteo móvil | Medio | Medio | [PROGRAMACION-AUTOMATICA.md](PROGRAMACION-AUTOMATICA.md); sección 3 |
+| Exportar e importar datos entre instancias de caballocci | Pendiente de decisión; incluye intercambio puntual, parcial y sincronización | Grande | Alto | Sección 4 |
 
 ---
 
-# 1. Revisión visual completa
+## 1. Revisión visual completa
 
-**Coste:** medio. **Riesgo:** bajo si son screenshots + CSS pequeños; alto si “revisar” implica rediseño.
+**Coste:** medio. **Riesgo:** bajo si se limita a capturas y correcciones CSS; alto si «revisar» implica rediseñar.
 
-**Prerequisito:** diagnóstico `Publicación 01`, `docs/GUIA-VISUAL`, checklist `docs/board-list-pendientes`.
+**Prerrequisito:** [GUIA-VISUAL.md](GUIA-VISUAL.md) y el checklist de [board-list-pendientes.md](board-list-pendientes.md).
 
-## Objetivo
+**Objetivo:** recorrer todas las vistas con datos reales, corregir estilos rotos sin rediseñar y completar la verificación visual y de accesibilidad.
 
-Recorrer **todas** las vistas con datos reales, corregir estilos rotos sin rediseñar y completar verificación pixel + accesibilidad.
+**Matriz y checklist:** en [GUIA-VISUAL.md](GUIA-VISUAL.md), sección 8.
 
-## Views
-
-Shell/sidebar/topbar; Kanban; Lista; Calendario; Timeline; Library; Ideas; Mapa conceptual; Fuentes; Editor; Ajustes; accesos rápidos; MobileSync; splash; context menus; dialogs; toasts; companion Android. Incluir `board-list-*`, `planner-*`, `styles-responsive`, feature CSS cargado realmente.
-
-## Matriz
-
-- viewport `1120×720`, `1120`, `1200`, `1500`, `1800`, `900`, `560`; ancho/alto; zoom; escalado.
-- OS theme light + dark con app `nativeTheme.themeSource='dark'`.
-- `hover`, `focus-visible`, `selected`, `picked`, `saving`, `error`, `disabled`, `archived`, `custom color`, `overdue`, `empty`, `loading`, `hover:none`.
-- Content: sin título; sin color; imagen/vídeo/documento; colecciones; destinos; tags; `+N`; long names; multi pages; PostMarks; mobile; scheduled; published.
-- Native `<select>`, `<option>`, checkbox, scrollbar, tray menu; minimized; Windows real.
-- Keyboard; screen reader; contraste; reduced motion; `aria-*`; focus restore.
-- `Comfortable/compact`; scroll horizontal/vertical; `sticky`; truncado/tooltip.
-
-## Output
-
-Inventario screenshot + síntoma + causa CSS/renderer + selector + pasos + viewport + antes/después. No silenciar tests; no cambios rediseño fuera scope.
+**Salida esperada:** inventario con captura, síntoma, causa CSS o de renderer, selector, pasos, viewport y antes/después. No silenciar pruebas ni salir del alcance con un rediseño.
 
 ---
 
-# 2. Porteo móvil Android completo
+## 2. Porteo móvil Android completo
 
 **Coste:** grande. **Riesgo:** alto.
 
-**No es** añadir Capacitor al renderer actual. El renderer usa `window.planner`; un porteo requiere implementar o sustituir APIs Electron, persistencia, media, sync, shell/updater y layout.
+No consiste en añadir Capacitor al renderer actual. El renderer usa `window.planner`; portarlo exige implementar o sustituir las APIs de Electron, la persistencia, los medios, la sincronización, el shell, el updater y el layout.
 
-## Opciones
+### Opciones
 
-### A. Companion app ampliada (menor, recomendable primero)
+#### A. App complementaria ampliada (menor; recomendable primero)
 
-PC sigue source of truth. Android recibe snapshots; sync por Syncthing; eventos versionados. No DB local completa. Ver sección 3 para v1 mínima. Si solo se necesita crear contenido + ver contenido + confirmar uso, no hacer full port.
+El PC sigue siendo la fuente de verdad. Android recibe snapshots, sincroniza por Syncthing y usa eventos versionados. No lleva una base SQLite local completa. La sección 3 describe la versión mínima. Si solo se necesita crear contenido, verlo y confirmar su uso, no hace falta un porteo completo.
 
-### B. Mobile remote controller
+#### B. Controlador remoto del móvil
 
-Android controla una instancia PC accesible. Requiere auth, pairing, transporte seguro, offline policy, latency, version negotiation, permissions. No sirve como app standalone; no resolver sync copiando SQLite. No embeber VPN por defecto.
+Android controla una instancia de caballocci en el PC accesible por red. Requiere autenticación, emparejamiento, transporte seguro, política offline, latencia, negociación de versiones y permisos. No sirve como app autónoma ni resuelve la sincronización copiando SQLite. No embeber una VPN por defecto.
 
-### C. Mobile standalone + sync
+#### C. App móvil autónoma con sincronización
 
-SQLite nativo/local-first; schema/migrations; backups; id; conflict resolution; media; preferences; collections; scheduling; event sourcing; offline; background; sync server/folder; UI responsive; releases. Reutilizar renderer pure components + shared types/pure logic, pero implementar `window.planner`; excluir APIs Electron-only. Requiere pruebas Android real y esfuerzo considerable.
+SQLite nativo y enfoque local-first; esquema y migraciones; backups; identificadores; resolución de conflictos; medios; preferencias; colecciones; programación; event sourcing; offline; segundo plano; servidor de sincronización o carpeta compartida; UI responsive; releases. Puede reutilizar componentes puros del renderer y tipos o lógica de `src/shared`, pero debe implementar `window.planner` y excluir las APIs exclusivas de Electron. Exige pruebas en Android real y un esfuerzo considerable.
 
-### D. Full Capacitor wrapper
+#### D. Envoltorio Capacitor completo
 
-Solo viable tras renderer responsive + API adapter. No asumir que empaquetar APK basta. La app actual exige `minWidth`, shell desktop, Electron IPC, SQLite, filesystem, updater, tray, clipboard, shell, scheduling y local transformers.
+Solo es viable después de hacer responsive el renderer y añadir un adaptador de API. No basta con empaquetar el renderer actual en un APK: el renderer exige `minWidth`, shell de escritorio, IPC de Electron, SQLite, sistema de archivos, updater, bandeja, portapapeles, shell, programación y transformers locales.
 
-## Requisitos técnicos full
+### Requisitos técnicos de un porteo completo
 
-- **Datos:** `Post`, `Idea`, `WorkGroup`, `MediaAsset`, `DistributionTarget`, spaces/project, sourceIdeaId, stacks, scheduledAt, distribution scheduledAt, createdAt/updatedAt, status, combos, `post-date-marks`, `post-interest`, concept map, sources, preferences, backups, undo history. Definir si undo history se sincroniza (normalmente no).
-- **Sync:** UUID; eventId; version vector / base revision; tombstones; delete vs update; create/update; field-level merge; conflict UI; CRDT/LWW; manual review; offline; retries; replay; duplicate; ordering; clock; last-writer; `createdAt`/`updatedAt`; no pisar cambios concurrentes; atomic events.
-- **Media:** copy/reference; original + thumbnail; checksum; ordered slides; representative/cover/closing; images/videos/documents; size; mime; SAF; permissions; `Spaces/Posts`; external references; `compressed_media_assets`, `media_compression_archives`, `archivePath`,`entryName`, `sourceId`, path rewriting; transfer atomic.
-- **Performance:** lazy thumbnails; no full base64 32 MB sin necesidad; no cargar todas las imágenes; cache bound; streaming; no transformers/embeddings en phone; no SQLite + Electron bundle innecesario; APK size; startup; RAM/CPU/battery; cold start; sync frequency.
-- **Native:** persistent permissions; folder; media; notifications; keyboard/safe areas; Android backup rules; `safeStorage` replacement; secrets; crash recovery.
-- **Product:** roles; read-only vs edit; publish vs schedule; external social auto-publish no; review; spaces; default collection; scheduled; status; archive; delete; format; distribution; responsive.
+- **Datos:** `Post`, `Idea`, `WorkGroup`, `MediaAsset`, `DistributionTarget`, espacios y proyectos, `sourceIdeaId`, pilas, `scheduledAt`, fecha programada por destino, `createdAt`/`updatedAt`, estado, combinaciones, `post-date-marks`, `post-interest`, mapa conceptual, fuentes, preferencias, backups e historial de deshacer. Hay que decidir si el historial se sincroniza (normalmente no).
+- **Sincronización:** UUID, `eventId`, vectores de versión o revisión base, tombstones, borrado frente a actualización, fusión por campos, UI de conflictos, CRDT o last-writer-wins, revisión manual, offline, reintentos, reproducción de eventos, duplicados, orden, reloj, `createdAt`/`updatedAt`, no pisar cambios concurrentes y eventos atómicos.
+- **Medios:** copia o referencia, original y miniatura, checksum, diapositivas ordenadas, representante/portada/cierre, imágenes, vídeos y documentos, tamaño, MIME, SAF, permisos, carpetas por espacio y publicación, referencias externas, `compressed_media_assets`, `media_compression_archives`, `archivePath`, `entryName`, `sourceId`, reescritura de rutas y transferencia atómica.
+- **Rendimiento:** miniaturas perezosas, no cargar todos los medios ni codificar en base64 archivos de 32 MB sin necesidad, caché acotada, streaming, no ejecutar transformers ni embeddings en el teléfono, evitar SQLite + Electron innecesario, cuidar el tamaño del APK, el arranque, RAM/CPU/batería, el arranque en frío y la frecuencia de sincronización.
+- **Nativo:** permisos persistentes, acceso a carpetas, medios, notificaciones, teclado y safe areas, reglas de backup de Android, sustituto de `safeStorage`, secretos y recuperación tras fallos.
+- **Producto:** roles, solo lectura o edición, publicar frente a programar, no publicar automáticamente en redes externas, revisión, espacios, colección por defecto, programadas, estados, archivo, borrado, formato, distribución y responsive.
 
-## Fases
+### Fases
 
-1. Validar demanda y scope con usuarios; app lite primero.
-2. Definir contract v2; tests round-trip + idempotence + conflicts + offline + schema migration.
-3. Implementar core pure model; storage; API adapter; sync; media.
-4. Portar views por lotes; visual regression mobile; accessibility.
-5. Release Android separado; test physical; updater; docs; no release sin confirmación.
+1. Validar la demanda y el alcance con usuarios; empezar por una app ligera.
+2. Definir el contrato v2; pruebas de ida y vuelta, idempotencia, conflictos, offline y migración de esquema.
+3. Implementar el modelo puro común, almacenamiento, adaptador de API, sincronización y medios.
+4. Portar las vistas por lotes; regresión visual móvil y accesibilidad.
+5. Publicar Android por separado; probar en dispositivo físico; updater, documentación y ninguna release sin confirmación.
 
 ---
 
-# 3. Android crear publicación + crear idea + ofrecer al PC
+## 3. Android: crear publicaciones e ideas y ofrecerlas al PC
 
 **Coste:** medio. **Riesgo:** medio.
 
-**Relación:** primera versión de sección 2, inspirada en comentario “Publicación 05”. No confundir `used` con `published`, ni `removed` con borrar publicación PC. No implementar scheduling usando `used`.
+**Relación:** primera versión de la sección 2. No confundir `used` con `published` ni `removed` con borrar una publicación del PC. No usar `used` para implementar programación.
 
-## Objetivo
+### Objetivo
 
-Desde Android, sin editar DB PC directamente, crear una **publicación en borrador** y/o una **idea**; guardar offline; enviar al PC en algún momento; PC recibe, revisa e incorpora. No mirror; no auto-publicación externa. PC sigue source of truth.
+Desde Android, sin editar directamente la base de datos del PC, crear una **publicación en borrador** o una **idea**; guardarla offline; enviarla al PC cuando se pueda; y que el PC la reciba, la revise y la incorpore. No es un espejo ni publicación automática externa. El PC sigue siendo la fuente de verdad.
 
-## Contrato propuesto (no actual)
+### Contrato propuesto (no vigente)
 
-Separado de `caballocci.mobile-sync.usage` v1, por ejemplo `caballocci.mobile-sync.content` v1/v2. Evento `content.created`, `kind:'post'|'idea'`, `eventId`, `createdAt`, `deviceId`, `payload`. No reutilizar `MobileUsageEvent`. No reutilizar eventos `used/removed`.
+Separado de `caballocci.mobile-sync.usage` v1; por ejemplo, `caballocci.mobile-sync.content` v1/v2. Eventos `content.created`, `kind: 'post' | 'idea'`, `eventId`, `createdAt`, `deviceId`, `payload`. No reutilizar `MobileUsageEvent` ni los eventos `used`/`removed`.
 
-### Publication payload mínimo
+#### Payload mínimo de publicación
 
-- `title`, `caption`, `notes?`, `hashtags[]`, `contentType`, `project?`, `collectionIds[]?`, `scheduledAt?`, `source`; `id` local no implica id PC.
-- `contentType` válido; `scheduledAt` solo si se define scheduling; `distribution` no inventar. `status='draft'`, no `published`; `media=[]` en v1.
-- Si `kind='idea'`, separar payload `IdeaInput`: `title`,`body`,`tags`,`space`,`priority`,`dueDate`,`media`,`sourceName`,`status`, no forzar campos `Post`.
-- `space` naming actual `project` en `Post`, `space` en `Idea`; no mezclar.
+- `title`, `caption`, `notes?`, `hashtags[]`, `contentType`, `project?`, `collectionIds[]?`, `scheduledAt?`, `source`. Un `id` local no implica un `id` del PC.
+- `contentType` debe ser válido; `scheduledAt` solo si se define programación; no inventar `distribution`. `status: 'draft'`, nunca `published`; `media: []` en v1.
+- Si `kind: 'idea'`, separar el payload `IdeaInput` (`title`, `body`, `tags`, `space`, `priority`, `dueDate`, `media`, `sourceName`, `status`) y no forzar campos de `Post`.
+- En el código actual el espacio se llama `project` en `Post` y `space` en `Idea`; no mezclarlos.
 
-### Receiver PC
+#### Recepción en el PC
 
-1. Leer solo `.json` terminados; ignorar temporal; validar schema/version; límites; UTF-8; UUID; deviceId directory; no paths absolutos.
-2. `android-inbox/<deviceId>/<eventId>.json` o inbox separado; nunca escribir `pc-outbox` desde Android; per-device.
-3. `eventId` UNIQUE; reimportar no duplica; eventos reintentados idempotentes; `eventId` no resuelve conflictos.
-4. Cola offline en Android persistente; retry; retry on recovery/open/interval; no borrar sin confirmación PC si no existe policy.
-5. Matching id / matching content / matching title no se activa por defecto; nuevo por defecto; `create vs update vs merge` explícito. `PastePostsDialog` matching id no basta.
-6. Review `received/accepted/rejected/conflict`; PC responde status; no auto replace. Error unknown space/collection; suggested vs required; collections id remapping.
-7. Audit/history; no leak secrets; `eventId` logs sin contenido privado si no procede; no credentials.
-8. Retention; `removed` no mezclar con content removal; retries vs replay; conflict created after offline.
+1. Leer solo archivos `.json` completos; ignorar temporales; validar esquema y versión, límites, UTF-8, UUID, directorio por `deviceId` y rutas relativas.
+2. Usar `android-inbox/<deviceId>/<eventId>.json` o un inbox separado. Android nunca escribe en `pc-outbox`.
+3. `eventId` único: reimportar no duplica y los reintentos son idempotentes. `eventId` no resuelve conflictos.
+4. Cola offline persistente en Android; reintentos al recuperar conexión, al abrir la app y por intervalo; no borrar sin confirmación del PC salvo política explícita.
+5. El emparejamiento por id, contenido o título no se activa por defecto: crear uno nuevo es lo predeterminado. `create`, `update` y `merge` deben ser explícitos; el emparejamiento por id de `PastePostsDialog` no basta.
+6. Revisión en el PC con estados `received`/`accepted`/`rejected`/`conflict`; el PC responde el estado y nunca reemplaza automáticamente. Hay que definir errores por espacio o colección desconocidos, sugerencias frente a requisitos y reasignación de ids de colección.
+7. Auditoría e historial; sin filtrar secretos; los logs de `eventId` no deben incluir contenido privado innecesario; sin credenciales.
+8. Retención; no mezclar `removed` con borrado de contenido; distinguir reintentos de reproducción de eventos y conflictos creados tras estar offline.
 
-### Relación con scheduling existente pendiente
+#### Relación con la programación automática pendiente
 
-`docs/PROGRAMACION-AUTOMATICA.md` no está implementado. Propone eventos contract v2 `scheduled`, `published`, `publishedAt`, notificaciones, scheduling random; no reutilizar `used`. `publishedAt` no existe actualmente. Si se añade, definir scheduled vs published, per post vs per destination, republication/edit/restore, conflict precedence; no confirmar `published` por haber notificación local.
+[PROGRAMACION-AUTOMATICA.md](PROGRAMACION-AUTOMATICA.md) no está implementado. Propone un contrato v2 con eventos `scheduled` y `published`, `publishedAt`, notificaciones y reparto aleatorio; no reutiliza `used`. `publishedAt` no existe hoy. Si se añade, hay que definir programada frente a publicada, por publicación o por destino, republicación, edición y restauración, y precedencia de conflictos; una notificación local no confirma `published`.
 
-## Fase mínima
+### Fase mínima
 
-Crear `post.draft` + `idea.draft` offline; PC inbox + review; id remap; no media; no scheduled; conflict report. Si se permite attachment, separate phase with media contract. Si se permite edición, separate `content.updated` + base revision; no implementar full mirror.
+Crear `post.draft` e `idea.draft` offline; inbox en el PC y revisión; reasignación de ids; sin medios y sin programación; informe de conflictos. Si se permiten adjuntos, fase aparte con contrato de medios. Si se permite editar, evento separado `content.updated` con revisión base; no implementar un espejo completo.
 
 ---
 
-# 4. Exportar/importar datos a otra Caballocci: full + partial + receiving + sync
+## 4. Exportar e importar datos entre instancias de caballocci
 
-**Coste:** grande. **Riesgo:** alto (datos, ids, media, secrets, conflicts, backups).
+**Coste:** grande. **Riesgo:** alto (datos, ids, medios, secretos, conflictos y backups).
 
-**Relación:** independiente del sync móvil. No asumir que backup, CSV, mobile snapshot o clipboard resuelven esto. No implementar solo `copy/paste` sin paquete.
+**Relación:** independiente de la sincronización móvil. No asumir que un backup, CSV, snapshot móvil o el portapapeles resuelven esto. No implementar solo copiar y pegar sin un paquete.
 
-## Piezas existentes reutilizables
+### Piezas existentes reutilizables
 
-### Backup local
+#### Backup local
 
 - `DatabasePersistence.createBackup`, `PlannerDatabase.createBackup`, `system.createBackup`, `system.openBackups`, `Backups`.
-- `reason: before-migration|before-update|manual`; automático/manual; SQLite copy `COPYFILE_EXCL`; `flush`.
-- Automatic backups before migration/update donde procede. No restore API actual.
+- Motivos `before-migration`, `before-update` y `manual`; automático o manual; copia SQLite con `COPYFILE_EXCL`; `flush`.
+- Backups automáticos antes de migraciones o actualizaciones cuando corresponde. No hay una API de restauración actualmente.
 
-### Selective clipboard
+#### Portapapeles selectivo
 
-- `src/shared/clipboard-payload.ts`; marker `CABALLOCCI-CLIPBOARD`; `app='caballocci'`; version1; HTML embedded; text fallback.
+- `src/shared/clipboard-payload.ts`; marca `CABALLOCCI-CLIPBOARD`; `app: 'caballocci'`; versión 1; HTML incrustado; texto como respaldo.
 - `ClipboardPostField`: `title`, `caption`, `notes`, `hashtags`.
 - `PostCopyDialog`, `PastePostsDialog`, `ApplyFieldsDialog`, `BoardListView`, `BoardLanes`, `PlannerViews`.
-- Copiar pubs; slides; vars; `includeId`; `id`; matching id; create/update; field selection; slides append/replace; `replaceSlides`; undo; `PastePostsDialog` all create as new; create resets media/scheduling/distribution etc.; update only selected.
-- `ClipboardPayload` no incluye binarios. No cross-PC sync. `readClipboardPayload` rechaza malformed; `sanitizeItems`; UUID id checks en fallback; no inyección HTML.
+- Copiar publicaciones, diapositivas, variables, `includeId`, `id`, emparejamiento por id, crear o actualizar, selección de campos, añadir o reemplazar diapositivas, `replaceSlides` y deshacer. `PastePostsDialog` crea todo como nuevo; la creación reinicia medios, programación y distribución; la actualización solo toca los campos seleccionados.
+- `ClipboardPayload` no incluye binarios. No es sincronización entre PC. `readClipboardPayload` rechaza payloads malformados; `sanitizeItems`; comprobación de UUID en el respaldo; sin inyección de HTML.
 
-### Otras import/export
+#### Otras importaciones y exportaciones
 
-- Ideas `.md/.txt`, preview, duplicates, `saveIdeasMany`; no native Idea full JSON.
-- Integration CSV/NDJSON/JSON sources + CSV export; external protocols; no Caballocci exchange.
-- Phone export per publication + catalog; `MobileSync`; no DB sync.
-- Source secrets `safeStorage`; not portable by simple SQLite copy.
+- Ideas `.md`/`.txt`, vista previa, duplicados y `saveIdeasMany`; no existe un JSON nativo completo de ideas.
+- Fuentes de integración CSV/NDJSON/JSON y exportación CSV; protocolos externos; no son intercambio entre instancias de caballocci.
+- Exportación por publicación y catálogo para el teléfono (`MobileSync`); no es sincronización de la base de datos.
+- Secretos de fuentes con `safeStorage`; no son portables copiando SQLite sin más.
 
-## Requisitos de diseño
+### Requisitos de diseño
 
-### Formato versionado
+#### Formato versionado
 
-- `.cballocci` o `.zip` con `manifest.json`, `schema`, `version`, `appVersion`, `createdAt`, `sourceId`, checksums, contents, schema migration; no confundir nombre no verificado. No prometer extensión actual.
-- Full workspace + partial; selectable `posts`, `ideas`, `space`, `collection`, `ids`, fields/slides, include children; status; archived; scheduling; distribution; `createdAt`; `updatedAt`; `project`; `contentType`; `color`; `duration`; `mentions`; `platforms`; `stack`; concept map; sources; prefs; backups; media; secrets excluded/included explicitly.
-- Partial export debe incluir **grafo de referencias** necesario o reportar referencias externas/unknown; collections `work_groups`,`work_group_posts`; nested `parentId`; `sourceIdeaId`, `combinedIdeaIds`, `postId`, `combinedPostId`, `postIds`, `media`, `stackId`, `stackPosition`, concept references; spaces; destination/target; source mapping.
-- Full restore backup current + test + version check + atomic rollback + path rewrite + conflict report.
+- Archivo `.cballocci` o `.zip` con `manifest.json`, `schema`, `version`, `appVersion`, `createdAt`, `sourceId`, checksums, contenido y migración de esquema. No confundir nombre con formato verificado ni prometer una extensión actual.
+- Espacio completo o parcial; seleccionar `posts`, `ideas`, espacio, colección, `ids`, campos y diapositivas, hijos incluidos, estado, archivadas, programación, distribución, `createdAt`, `updatedAt`, `project`, `contentType`, `color`, `duration`, `mentions`, `platforms`, pila, mapa conceptual, fuentes, preferencias y backups; medios; secretos excluidos o incluidos explícitamente.
+- Una exportación parcial debe incluir el **grafo de referencias** necesario o informar de referencias externas o desconocidas: colecciones (`work_groups`, `work_group_posts`), anidamiento (`parentId`), `sourceIdeaId`, `combinedIdeaIds`, `postId`, `combinedPostId`, `postIds`, medios, `stackId`, `stackPosition`, referencias del mapa conceptual, espacios, destinos y mapeo de fuentes.
+- Restauración completa: backup actual, prueba, comprobación de versión, reversión atómica, reescritura de rutas e informe de conflictos.
 
-### Identity and matching
+#### Identidad y emparejamiento
 
-- `matching id`, `create vs update`, `merge`, `replace`, `append`, `duplicate`, `rename`, `create-only`, `overwrite`; id collision; `id remapping`; matching content/title optional; preserve ids vs regenerate; remap references; cross-instance source ids; `eventId` no confundir con entity id.
-- `createdAt`/`updatedAt`, `scheduledAt`, `archivedAt`, `post`/`destination` `scheduledAt`, `published` status vs real `publishedAt` no existente; status/distribution merge; scheduledAt reschedule; `unscheduled`; `not_applicable`; `failed`; `preparing`; `published`; `used` no significa `published`.
-- `delete` tombstones; removed vs archived; delete vs update; deleted collection membership; local deletes; remote deletes; audit history.
-- conflicts per field/record; LWW; manual review; base revision; `updatedAt` insufficient; event order; offline; retries; replay; concurrent edits; two instances same id; `safeStorage`; atomic per item vs all-or-nothing; partial success report.
+- `matching id`, `create` frente a `update`, `merge`, `replace`, `append`, `duplicate`, `rename`, `create-only` y `overwrite`; colisiones de ids; reasignación de ids; emparejamiento opcional por contenido o título; conservar o regenerar ids; remapear referencias; ids de origen entre instancias; no confundir `eventId` con el id de una entidad.
+- `createdAt`/`updatedAt`, `scheduledAt`, `archivedAt`, `scheduledAt` por publicación y por destino, estado `published` frente a `publishedAt` real (inexistente); fusión de estado y distribución; reprogramación de `scheduledAt`; `unscheduled`, `not_applicable`, `failed`, `preparing` y `published`; `used` no significa `published`.
+- Tombstones para borrados; `removed` frente a `archived`; borrado frente a actualización; membresías de colección borradas; borrados locales y remotos; historial de auditoría.
+- Conflictos por campo o registro; LWW, revisión manual y revisión base; `updatedAt` insuficiente; orden de eventos, offline, reintentos, reproducción, ediciones concurrentes, dos instancias con el mismo id, `safeStorage`, atomicidad por elemento o global e informe de éxito parcial.
 
-### Media
+#### Medios
 
-- `mode:'copy'|'reference'`; originals; `Spaces`; `copy` into `Spaces/<space>/Posts/<postId>`; external `reference`; compressed originals in `media_compression_archives`; `compressed_media_assets`; `archivePath`,`entryName`,`path`,`sourceId`,`name`,`kind`,`size`,`mode`,`presentationRole`,`sequence`,`groupName`,`compressed`.
-- Copy originals; checksum; size; formats image/video/document; no base64 unnecesario; no absolute path leakage; `mode='reference'` can't assume destination has original; path rewriting; `id`; media id remap; missing files; temporary dirs; cleanup; atomic finalization.
-- `restoreTargetMedia`, `ensurePostMediaFolder`, `media-export`, `media-compression-repository`, `media-compression`, `MediaRepository`, `PhoneFile`; reusable pieces, not full exporter.
+- `mode: 'copy' | 'reference'`; originales; `Spaces`; copia en `Spaces/<space>/Posts/<postId>`; `reference` externa; originales comprimidos en `media_compression_archives`; `compressed_media_assets`; campos `archivePath`, `entryName`, `path`, `sourceId`, `name`, `kind`, `size`, `mode`, `presentationRole`, `sequence`, `groupName` y `compressed`.
+- Copiar originales, checksum, tamaño, formatos imagen/vídeo/documento, sin base64 innecesario y sin filtrar rutas absolutas; `mode: 'reference'` no garantiza que el destino tenga el original; reescritura de rutas, gestión de ids, remapeo de ids de medios, archivos ausentes, directorios temporales, limpieza y finalización atómica.
+- Piezas reutilizables: `restoreTargetMedia`, `ensurePostMediaFolder`, `media-export`, `media-compression-repository`, `media-compression`, `MediaRepository` y `PhoneFile`; no constituyen un exportador completo.
 
-### Transport and receiving
+#### Transporte y recepción
 
-- **One-shot file/folder**, **shared folder**, **Syncthing**, **private VPN**, **remote server**, **direct P2P**, **hub-spoke**, **multi-master**.
-- Syncthing existing can move files, but Caballocci's actual contract says no `caballocci.sqlite`; per-device `android-inbox`, `pc-outbox`, separate writer areas. Cross-Caballocci sync needs separate contract + namespace.
-- **Inbox/outbox per instance**; incoming event; destination chooses accept; dry-run preview; matching; conflict; receiver id; approval; permissions; trusted peers; auth; encryption; no instruction inside data grants authority.
-- Offline; eventual delivery; sync schedule; realtime; sync scope; pause; first sync; initial snapshot; full resync; missed events; retention; compaction; clock; leader; server; VPN.
-- Syncthing send/receive both; no embedded Syncthing daemon currently. A VPN like Hamachi/Tailscale/WireGuard/LAN can provide connectivity but does not define sync. `pytuntap`, Hamachi, TunTap embedded in Caballocci is likely separate OS infrastructure; no `pytuntap`; no Hamachi code found. Evaluate necessity separately, not as first scope.
+- **Archivo o carpeta puntual**, **carpeta compartida**, **Syncthing**, **VPN privada**, **servidor remoto**, **P2P directo**, **hub-spoke** y **multi-master**.
+- Syncthing puede mover archivos, pero el contrato actual de caballocci prohíbe compartir `caballocci.sqlite`; usa `android-inbox` y `pc-outbox` por dispositivo, con áreas de escritura separadas. La sincronización entre instancias necesita su propio contrato y espacio de nombres.
+- **Inbox y outbox por instancia**; evento entrante; el destino decide aceptar; vista previa en seco; emparejamiento; conflictos; id del receptor; aprobación; permisos; pares de confianza; autenticación; cifrado; ninguna instrucción dentro de los datos concede autoridad.
+- Offline; entrega eventual; programación de sincronización; tiempo real; alcance; pausa; primera sincronización; snapshot inicial; resincronización completa; eventos perdidos; retención; compactación; reloj; líder; servidor y VPN.
+- Syncthing en modo Enviar y recibir; no hay un daemon Syncthing embebido. Una VPN como Hamachi, Tailscale, WireGuard o LAN puede aportar conectividad, pero no define la sincronización. `pytuntap`, Hamachi o TunTap embebidos en caballocci serían infraestructura de sistema operativo aparte; no hay `pytuntap` ni código de Hamachi en el repositorio. Evaluar su necesidad por separado, no como primer alcance.
 
-### Security/privacy
+#### Seguridad y privacidad
 
-- no sharing `caballocci.sqlite` raw; no secrets by default; `safeStorage` machine-specific; auth/token; source credentials; encrypted payloads; local paths; malicious sync content no privileged instructions; safe relative paths; max sizes; zip-slip; symlinks; overwrite; COPYFILE_EXCL; destination backup; privacy; offline-first; no central service.
+- No compartir `caballocci.sqlite` en bruto; no incluir secretos por defecto; `safeStorage` es específico de cada máquina; autenticación y tokens; credenciales de fuentes; payloads cifrados; rutas locales; que el contenido sincronizado malicioso no incluya instrucciones privilegiadas; rutas relativas seguras; tamaños máximos; zip-slip; enlaces simbólicos; sobrescritura; `COPYFILE_EXCL`; backup en destino; privacidad; offline-first y ausencia de servicio central.
 
-## Fases
+### Fases
 
-### Fase 0 — Recovery local verificada
+#### Fase 0 — Recuperación local verificada
 
-Definir backup+restore de SQLite + `Spaces` + media/compressed + `app_preferences` + required localStorage + version + id/path rewriting + secrets policy; backup destination; close app; test reinstall; migration; rollback. No sync.
+Definir backup y restauración de SQLite, `Spaces`, medios y archivos comprimidos, `app_preferences`, `localStorage` necesario, versión, reescritura de ids y rutas y política de secretos; destino del backup; cierre de la app; prueba de reinstalación, migración y reversión. Sin sincronización.
 
-### Fase 1 — One-shot portable exchange
+#### Fase 1 — Intercambio puntual portable
 
-Formato versionado; full workspace; preview; exclude secrets; schema; checksums; backup; atomic; report. Tests full + partial selection; ids; references; media; empty; duplicate; conflict; invalid; version; large. **Partial** solo después definir `scope`, `matching id`, `update vs create`, reference closure.
+Formato versionado; espacio completo; vista previa; exclusión de secretos; esquema; checksums; backup; operación atómica; informe. Pruebas de exportación completa y parcial, selección, ids, referencias, medios, vacío, duplicados, conflictos, entradas inválidas, versión y archivos grandes. La exportación **parcial** solo se aborda después de definir `scope`, `matching id`, `update` frente a `create` y cierre de referencias.
 
-### Fase 2 — Partial + conflicts
+#### Fase 2 — Parcial y conflictos
 
-Campos/slides ya existen en clipboard; reuse `ClipboardPostField`, `ParsedPost`, `PastePostsDialog`, `ApplyFieldsDialog`, `groupPayloadPosts`, `buildMultiPostCopy`. Extender version + media + fields; no hacer breaking v1 silencioso. Scope `spaces`, `collections`, `posts`, `ideas`, selections. Conflict semantics explícitas.
+Los campos y diapositivas ya existen en el portapapeles; reutilizar `ClipboardPostField`, `ParsedPost`, `PastePostsDialog`, `ApplyFieldsDialog`, `groupPayloadPosts` y `buildMultiPostCopy`. Extender versión, medios y campos; no romper la v1 en silencio. Alcance `spaces`, `collections`, `posts`, `ideas` y selecciones. Semántica de conflictos explícita.
 
-### Fase 3 — Sync entre instancias
+#### Fase 3 — Sincronización entre instancias
 
-Event log; eventId; version; base revision; per-instance inbox/outbox; media; tombstones; conflict resolution; retry; retention; tests offline + two instances + concurrent + delete + rename + move + reinstall + partial scope. Syncthing/VPN como transporte, no contrato propio.
+Registro de eventos; `eventId`; versión; revisión base; inbox y outbox por instancia; medios; tombstones; resolución de conflictos; reintentos; retención; pruebas offline, con dos instancias, cambios concurrentes, borrado, renombrado, movimiento, reinstalación y alcance parcial. Syncthing o una VPN son transporte, no el contrato.
 
 ---
 
-# Decisiones pendientes
+## Decisiones pendientes
 
-1. **Objetivo exacto:** backup restore, reinstall, one-shot export/import, partial, cloning, sync, multi-master. No confundir comentario ambiguo con implementación automática.
-2. **Scope full/partial:** space/collection/post/idea/field/slide/media; children; archived; preferences; concept; source; history; backups.
-3. **Matching/id:** preserve id, regenerate id, match id, match content, matching title, update/create, merge/replace/append; remap refs.
-4. **Conflicts:** per field/record; created vs updated; scheduled/status; deletes; renames; local vs remote; manual/LWW/CRDT; version.
-5. **Receiving:** button vs inbox; auto vs review; destination; backup; rollback; atomicity; report; trust.
-6. **Media/secrets:** include copy + reference; originals + compressed; checksum; external originals; `safeStorage`; secrets opt-in; path rewriting.
-7. **Transport:** file/folder; Syncthing + VPN; server; remote API; P2P; sync schedule; offline; retention.
-8. **Mobile relation:** reuse protocol or separate; v1 `content.created`; scheduled/published; mobile full port.
-9. **Schema:** version; migration; unknown fields; backward/forward compatibility.
-10. **Validation:** typecheck + tests; two instances; reinstall; real Android; backup restore; screenshots; no release without explicit confirmation.
+1. **Objetivo exacto:** backup y restauración, reinstalación, exportación e importación puntual, parcial, clonación, sincronización o multi-master. No convertir una idea genérica en una implementación automática.
+2. **Alcance completo o parcial:** espacio, colección, publicación, idea, campo, diapositiva, medios, hijos, archivadas, preferencias, mapa conceptual, fuentes, historial y backups.
+3. **Emparejamiento e ids:** conservar id, regenerar id, emparejar por id, por contenido o por título, actualizar o crear, fusionar, reemplazar, añadir y remapear referencias.
+4. **Conflictos:** por campo o registro; creado frente a actualizado; programación y estado; borrados; renombrados; local frente a remoto; manual, LWW o CRDT; versión.
+5. **Recepción:** botón o inbox; automático o con revisión; destino; backup; reversión; atomicidad; informe; confianza.
+6. **Medios y secretos:** incluir copia y referencia; originales y comprimidos; checksum; originales externos; `safeStorage`; secretos opcionales; reescritura de rutas.
+7. **Transporte:** archivo o carpeta; Syncthing y VPN; servidor; API remota; P2P; programación; offline; retención.
+8. **Relación con móvil:** reutilizar protocolo o separarlo; evento `content.created` v1; programadas y publicadas; porteo móvil completo.
+9. **Esquema:** versión; migración; campos desconocidos; compatibilidad hacia atrás y hacia delante.
+10. **Validación:** typecheck y pruebas; dos instancias; reinstalación; Android real; restauración de backup; capturas; ninguna release sin confirmación explícita.

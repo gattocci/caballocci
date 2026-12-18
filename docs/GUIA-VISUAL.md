@@ -1,6 +1,8 @@
 # Guía visual
 
-Esta guía recoge el estilo **realmente implementado** en caballocci y las reglas necesarias para replicarlo en companion apps o integraciones. No sustituye una revisión pixel a pixel: el checklist original de Lista, `docs/board-list-pendientes.md`, sigue pidiendo verificación visual con datos reales.
+Estado: guía de referencia de la interfaz implementada, vigente para **v0.6.0**; revisada el 2026-12-18.
+
+Esta guía recoge el estilo **realmente implementado** en caballocci y las reglas necesarias para replicarlo en companion apps o integraciones. No sustituye una revisión píxel a píxel: el checklist de la sección 8 y `docs/board-list-pendientes.md` siguen pidiendo verificación visual con datos reales.
 
 ## 1. Principios
 
@@ -137,14 +139,16 @@ Formatos: Reel, Carrusel, Historia, Publicación, Hilo. Destinos conocidos inclu
 
 ## 8. Checklist de verificación
 
-- [ ] Light/dark del sistema con la app forzada a oscuro; menús nativos; `<select>`; scrollbars; placeholders; disabled.
-- [ ] Ancho mínimo, ancho medio, ancho amplio; alto mínimo; escalado; contenido largo; `+N`; tooltips; `sticky`; scroll horizontal/vertical; paginación.
-- [ ] Kanban, Lista, Calendario, Timeline, Library, Ideas, Mapa, Fuentes, Editor, Ajustes, móvil.
-- [ ] hover, focus, selected, picked, saving, error, disabled, archived, custom color, empty, loading, overdue, hover-none.
-- [ ] teclado; focus restoration; `Escape`; click-out; `aria`; contraste; lectura en español.
-- [ ] Screenshots con datos reales: sin título, sin color, imagen/vídeo/documento, colecciones, destinos, etiquetas, archivadas, paginación, `PostMarks`, móvil.
-- [ ] Build móvil separado; Android real; permiso SAF; safe areas; offline; reintentos; screenshots.
-- [ ] No añadir imágenes externas, enlaces `javascript:`, rutas locales absolutas en documentación/notas.
+- [ ] **Viewports:** `1120×720`, `1120`, `1200`, `1500`, `1800`, `900` y `560`; ancho y alto, zoom y escalado.
+- [ ] **Tema y controles nativos:** sistema claro y oscuro con la app forzada a oscuro (`nativeTheme.themeSource = 'dark'`); menús nativos de bandeja; `<select>`, `<option>`, checkbox, scrollbars, placeholders y estados `disabled`.
+- [ ] **Vistas:** shell, sidebar y topbar; Kanban; Lista; Calendario; Timeline; Library; Ideas; Mapa conceptual; Fuentes; Editor; Ajustes; accesos rápidos; `MobileSync`; splash; menús contextuales; diálogos; toasts; companion Android. Revisar el CSS que se carga realmente (`board-list-*`, `planner-*`, `styles-responsive` y CSS de cada feature).
+- [ ] **Estados:** `hover`, `focus-visible`, `selected`, `picked`, `saving`, `error`, `disabled`, `archived`, `custom color`, `overdue`, `empty`, `loading`, `hover:none`.
+- [ ] **Contenido:** sin título; sin color; imagen, vídeo o documento; colecciones; destinos; etiquetas; `+N`; nombres largos; varias páginas; `PostMarks`; móvil; programadas; publicadas.
+- [ ] **Densidad y scroll:** `Comfortable` y `compact`; scroll horizontal y vertical; primeras columnas y cabeceras `sticky`; truncado y tooltip; paginación y filtros en pantallas estrechas.
+- [ ] **Teclado y accesibilidad:** teclado; restauración de foco; `Escape`; clic fuera; `aria-*`; contraste; lector de pantalla si procede; `prefers-reduced-motion` al añadir animación nueva; lectura en español.
+- [ ] **Salida esperada:** inventario con captura, síntoma, causa CSS o de renderer, selector, pasos, viewport y antes/después. No silenciar tests ni convertir la revisión en un rediseño fuera de alcance.
+- [ ] **Móvil:** build separado; Android real; permiso SAF; safe areas; offline; reintentos; capturas.
+- [ ] **Cierre:** no añadir imágenes externas, enlaces `javascript:` ni rutas locales absolutas en documentación o notas; no afirmar verificación píxel sin captura ni inspección visual sin revisar la imagen.
 
 ## 9. Checklist para replicar el estilo
 

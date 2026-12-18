@@ -2,6 +2,8 @@
 
 Guía técnica para mantener y replicar la estética de caballocci. La parte visual está en `docs/GUIA-VISUAL.md`; aquí se recoge **dónde vive cada cosa y cómo verificarla**. No se proponen reescrituras completas.
 
+Estado: guía técnica de la interfaz implementada, vigente para **v0.6.0**; revisada el 2026-12-18.
+
 ## Arquitectura
 
 - **Renderer React + TypeScript + Vite.** `src/main.tsx`, `src/app`, `src/components`, `src/features`, `src/shared`, `src/styles*.css`.
@@ -195,7 +197,3 @@ No ejecutar `npm audit fix --force`. No publicar tags/releases sin confirmación
 ### Visual regression recomendada
 
 Sin añadir dependencia, capturas Electron con datos aislados en `appData` temporal; tema OS claro + dark app; `1120×720`, `900×600`, `1120`, `1500`, `1800`; Kanban/Lista/Calendario; light-system native tray; `<select>`; long content; error/saving. Si se añade Playwright/screenshot testing, elegir dependencia y tolerancia, no inventar que existe.
-
-### Render verification realizada en este cambio
-
-Se ejecutaron typecheck, 183 tests, build. En sesión Electron aislada se comprobó Lista y medidas DOM/CSS; **no se pudo inspeccionar imagen porque el modelo no admite imágenes**, no se afirma verificación pixel. No se probó Android hardware.

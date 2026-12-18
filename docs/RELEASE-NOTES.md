@@ -1,5 +1,7 @@
 # Formato de las notas de versión
 
+Estado: reglas operativas vigentes; revisadas el 2026-12-18 (base **v0.6.0**).
+
 Este documento define cómo deben escribirse las notas de versión (release notes) de caballocci para que funcionen correctamente en todos los lugares donde se leen. Síguelo siempre: generar unas notas compatibles por accidente no es una opción aceptable.
 
 ## Dónde se leen las notas

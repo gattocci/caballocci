@@ -1,6 +1,6 @@
 # Programación automática desde Android
 
-Especificación pendiente de implementación. Recoge el pedido de la publicación de usuario y las decisiones que todavía faltan. No describe funcionalidad existente.
+Estado: especificación pendiente de implementación (base **v0.6.0**); revisada el 2026-12-18. Recoge la petición inicial y las decisiones que todavía faltan. No describe funcionalidad existente.
 
 ## Objetivo
 

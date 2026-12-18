@@ -133,7 +133,7 @@ Decisiones de diseño relevantes:
 
 ## Desarrollo
 
-**Requisitos:** Windows, Git y Node.js 22.6 o posterior.
+**Requisitos:** Windows, Git y Node.js 22.12 o posterior.
 
 ```powershell
 git clone https://github.com/gattocci/caballocci.git
@@ -161,12 +161,16 @@ npm.cmd run dist:win    # instalador NSIS x64 en release/
 - [Guía para agentes](AGENTS.md)
 - [Guía visual](docs/GUIA-VISUAL.md)
 - [Implementación visual](docs/IMPLEMENTACION-VISUAL.md)
-- [Propuestas futuras](docs/PROPUESTAS-FUTURAS.md)
-- [Proceso de release](docs/RELEASING.md)
-- [Sincronización móvil y formatos de intercambio](docs/MOBILE-SYNC.md)
-- [Formato de las notas de versión](docs/RELEASE-NOTES.md)
+- [Pendientes de la vista Lista](docs/board-list-pendientes.md)
+- [Marcas personales](docs/post-marks.md)
 - [Colecciones anidadas](docs/nested-collections.md)
 - [Pilas de publicaciones](docs/post-stacks.md)
+- [Sincronización móvil y formatos de intercambio](docs/MOBILE-SYNC.md)
+- [Programación automática desde Android](docs/PROGRAMACION-AUTOMATICA.md)
+- [Propuestas futuras](docs/PROPUESTAS-FUTURAS.md)
+- [Proceso de release](docs/RELEASING.md)
+- [Formato de las notas de versión](docs/RELEASE-NOTES.md)
+- [Auditoría de seguridad v0.6.0](docs/AUDITORIA-SEGURIDAD-v0.6.0.md)
 - [Política y modelo de seguridad](SECURITY.md)
 - [Historial de cambios](CHANGELOG.md)
 
