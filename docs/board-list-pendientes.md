@@ -1,5 +1,7 @@
 # Pendientes opcionales de la vista Lista
 
+Estado: checklist base cubierto en **v0.6.0**; los puntos de esta página siguen sin implementar. Revisado el 2026-12-18.
+
 ## Estado
 
 El checklist original de la vista **Lista** está cubierto:
@@ -121,7 +123,7 @@ No están migradas todas las acciones del menú contextual ni `BoardBulkActions`
 
 ### 7. Revisión visual final en Electron con datos reales
 
-**Estado:** verificado typecheck, **183 tests**, build, verificación numérica de una pill renderizada; **no verificación visual con datos reales**.
+**Estado:** no completada. La lógica y el build están cubiertos por typecheck, tests y build, más una comprobación numérica de una pill renderizada; falta la revisión visual con datos reales en Electron.
 
 **Cómo abordarlo:**
 

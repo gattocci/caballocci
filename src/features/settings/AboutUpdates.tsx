@@ -66,12 +66,18 @@ export function AboutUpdates() {
     setBackupMessage(`Backup creado: ${backupPath}`)
   }
 
-  const toggleBehavior = (key: keyof AppBehavior) => {
+  const toggleBehavior = (key: 'closeToTray' | 'autostart') => {
     if (!behavior) return
+    const previous = behavior
     const next = { ...behavior, [key]: !behavior[key] }
     setBehavior(next)
     void runWithErrorReporting(async () => {
-      setBehavior(await window.planner.system.setBehavior({ [key]: next[key] }))
+      try {
+        setBehavior(await window.planner.system.setBehavior({ [key]: next[key] }))
+      } catch (error) {
+        setBehavior(previous)
+        throw error
+      }
     }, 'No se pudo guardar el comportamiento')
   }
 
@@ -88,7 +94,7 @@ export function AboutUpdates() {
         <div className="settings-heading"><div><span>BANDEJA Y ARRANQUE</span><h2>Ventana y bandeja</h2></div></div>
         <p className="settings-note">Controla qué ocurre al pulsar cerrar y si caballocci se inicia con el sistema. También puedes abrir una nota rápida en cualquier momento con Ctrl+Alt+N.</p>
         <label className="collection-date-setting"><input type="checkbox" checked={behavior?.closeToTray ?? true} disabled={!behavior} onChange={() => toggleBehavior('closeToTray')} /><span><strong>Minimizar a la bandeja al cerrar</strong><small>Activado (por defecto): pulsar cerrar oculta caballocci en la bandeja del sistema. Para salir, usa el menú de la bandeja o desactiva esta opción. Desactivado: doble cierre para salir, como antes.</small></span></label>
-        <label className="collection-date-setting"><input type="checkbox" checked={behavior?.autostart ?? false} disabled={!behavior} onChange={() => toggleBehavior('autostart')} /><span><strong>Iniciar con Windows</strong><small>Desactivado por defecto. Si lo activas, caballocci se abre al iniciar sesión.</small></span></label>
+        <label className="collection-date-setting"><input type="checkbox" checked={behavior?.autostart ?? false} disabled={!behavior?.autostartSupported} onChange={() => toggleBehavior('autostart')} /><span><strong>Iniciar con el sistema</strong><small>{behavior?.autostartSupported ? `Desactivado por defecto. Si lo activas, caballocci se abre al iniciar sesión.${info?.platform === 'win32' ? ' Si lo desactivas desde el Administrador de tareas, se respetará ese cambio.' : ''}` : 'No disponible en esta plataforma. Solo se puede configurar en la aplicación instalada.'}</small></span></label>
       </section>
       <section className="settings-section">
         <div className="settings-heading"><div><span>ACTUALIZACIONES</span><h2>caballocci</h2></div><strong>v{info?.version || update?.installedVersion || '...'}</strong></div>

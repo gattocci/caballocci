@@ -265,8 +265,10 @@ export interface AppResourceUsage {
 export interface AppBehavior {
   /** Si está activado (por defecto), cerrar la ventana la oculta en la bandeja en lugar de salir. */
   closeToTray: boolean
-  /** Si está activado, caballocci se registra para iniciarse con el sistema operativo. */
+  /** Estado efectivo del inicio automático según el sistema operativo. */
   autostart: boolean
+  /** Indica si el sistema operativo permite registrar el inicio automático en esta ejecución. */
+  autostartSupported: boolean
 }
 
 export interface OptionalIntegration {

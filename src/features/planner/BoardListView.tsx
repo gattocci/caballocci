@@ -357,11 +357,11 @@ export function BoardListView({
             </label>
           </td>
           <td role="gridcell"><span className="board-list-format">{(() => { const FormatIcon = stackContentIcon(post.contentType); return <><FormatIcon size={12} aria-hidden="true" />{contentLabels[post.contentType]}</> })()}</span></td>
-          <td role="gridcell" className="board-list-collections">{memberships.length ? <>{memberships.slice(0, 2).map(group => <span className="board-list-collection" key={group.id} title={group.name} style={{ '--collection-color': group.color || '#6b756e' } as CSSProperties}>{group.name}</span>)}{memberships.length > 2 && <span className="board-list-collection board-list-collection-more" title={memberships.slice(2).map(group => group.name).join(', ')}>+{memberships.length - 2}</span>}</> : '—'}</td>
+          <td role="gridcell" className="board-list-collections">{memberships.length ? <div className="board-list-collections-content">{memberships.slice(0, 2).map(group => <span className="board-list-collection" key={group.id} title={group.name} style={{ '--collection-color': group.color || '#6b756e' } as CSSProperties}>{group.name}</span>)}{memberships.length > 2 && <span className="board-list-collection board-list-collection-more" title={memberships.slice(2).map(group => group.name).join(', ')}>+{memberships.length - 2}</span>}</div> : '—'}</td>
           <td role="gridcell" className={overdue ? 'board-list-date overdue' : 'board-list-date'}>
             {scheduled ? <span title={format(scheduled, "d 'de' MMMM 'de' yyyy · HH:mm", { locale: es })}>{formatDistanceToNow(scheduled, { addSuffix: true, locale: es })}</span> : '—'}
           </td>
-          <td role="gridcell" className="board-list-destinations" title={targets.length ? targets.join(', ') : undefined}>{targets.length ? <>{targets.slice(0, 2).map((name, index) => <span className="board-list-destination" key={`${name}-${index}`} title={name}>{name}</span>)}{targets.length > 2 && <span className="board-list-destination board-list-destination-more" title={targets.slice(2).join(', ')}>+{targets.length - 2}</span>}</> : '—'}</td>
+          <td role="gridcell" className="board-list-destinations" title={targets.length ? targets.join(', ') : undefined}>{targets.length ? <div className="board-list-destinations-content">{targets.slice(0, 2).map((name, index) => <span className="board-list-destination" key={`${name}-${index}`} title={name}>{name}</span>)}{targets.length > 2 && <span className="board-list-destination board-list-destination-more" title={targets.slice(2).join(', ')}>+{targets.length - 2}</span>}</div> : '—'}</td>
         </tr>
       })}</tbody></table></div>
       <div className="board-list-pagination">

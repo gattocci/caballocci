@@ -1,6 +1,6 @@
 # Auditoría de seguridad pendiente — v0.6.0
 
-Estado verificado durante la preparación de la versión **0.6.0**. La remediación de los hallazgos restantes queda aplazada; no se aplicó `npm audit fix --force` ni se cambió `electron-builder` a una versión incompatible.
+Estado verificado durante la preparación de la versión **0.6.0**; documentación revisada el 2026-12-18. La remediación de los hallazgos restantes queda aplazada; no se aplicó `npm audit fix --force` ni se cambió `electron-builder` a una versión incompatible.
 
 ## Estado de la auditoría
 
@@ -16,11 +16,11 @@ Estado verificado durante la preparación de la versión **0.6.0**. La remediaci
 - `npm run dist:win`: empaquetado NSIS correcto; `.exe`, `.blockmap` y `latest.yml`; `verify-release.mjs --artifacts` correcto.
 - No hay certificado de firma configurado; el empaquetado local omite la firma.
 
-### Verificación de CI y documentación pendiente
+### Verificación de CI y documentación
 
 - `.github/workflows/release-windows.yml` y `.github/workflows/test.yml` usan `node-version: 22`.
-- Hay una inconsistencia previa: `CONTRIBUTING.md`, `README.md`, `AGENTS.md` y esta release documentan un mínimo Node **22.6**, mientras `@electron/asar@4.3.4`, Electron, `@electron/rebuild`, `@electron/get`, `node-abi` y `@electron-internal/extract-zip` requieren Node **>= 22.12.0**.
-- Revisar que GitHub Actions resuelva un Node 22.x reciente, preferiblemente **22.12 o posterior**, y elevar el mínimo documentado a **Node.js 22.12**.
+- La inconsistencia previa quedó corregida en la documentación y en `package.json`: `CONTRIBUTING.md`, `README.md` y `AGENTS.md` ya exigen Node.js **22.12 o posterior**, y `engines.node` declara `>=22.12.0`, igual que `@electron/asar@4.3.4`, Electron, `@electron/rebuild`, `@electron/get`, `node-abi`, `@electron-internal/extract-zip` y esta auditoría.
+- Los workflows siguen indicando `node-version: 22`, que resuelve una versión 22.x reciente; conviene confirmar en CI que sea **22.12 o posterior**.
 
 ## Correcciones ya aplicadas
 

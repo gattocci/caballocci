@@ -1,5 +1,7 @@
 # Formato de las notas de versión
 
+Estado: reglas operativas vigentes; revisadas el 2026-12-18 (base **v0.6.0**).
+
 Este documento define cómo deben escribirse las notas de versión (release notes) de caballocci para que funcionen correctamente en todos los lugares donde se leen. Síguelo siempre: generar unas notas compatibles por accidente no es una opción aceptable.
 
 ## Dónde se leen las notas
@@ -64,7 +66,7 @@ El instalador y `latest.yml` llevan la versión en `version` y debe coincidir co
 
 El checklist operativo completo (bump, changelog, tag, push, verificación de assets) está en [Proceso de release](RELEASING.md).
 
-1. Prepara la rama y sube la versión: bumpea `package.json` raíz y `companion-apps/mobile-sync/package.json` (y sus locks) a `X.Y.Z`; añade la sección a `CHANGELOG.md`; `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`.
+1. Prepara la rama y sube la versión: bumpea `package.json` raíz y `companion-apps/mobile-sync/package.json` (y sus locks) a `X.Y.Z`; añade la sección a `CHANGELOG.md`; `npm run typecheck`, `npm test`, `npm run build` (o con `npm.cmd` en Windows si hace falta).
 2. Commit `chore: vX.Y.Z` en la rama de trabajo; merge a `main` con `--no-ff` (`merge: release vX.Y.Z`); tag anotado `vX.Y.Z` en `main`; push de `main` y del tag.
 3. El workflow `Release Windows` (se dispara con el tag `v*`) compila el APK y el instalador, verifica los artefactos y **crea el GitHub Release con notas auto-generadas**. Esas notas NO son válidas para publicar: sustitúyelas.
 4. Sustituye el cuerpo del release por las notas siguiendo este formato. Dos vías:

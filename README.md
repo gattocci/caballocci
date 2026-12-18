@@ -133,25 +133,27 @@ Decisiones de diseño relevantes:
 
 ## Desarrollo
 
-**Requisitos:** Windows, Git y Node.js 22.6 o posterior.
+**Requisitos:** Git y Node.js 22.12 o posterior. Windows es necesario para el instalador NSIS (`dist:win`) y los assets de marca; en Linux también se puede desarrollar y validar con `npm`.
 
-```powershell
+```bash
 git clone https://github.com/gattocci/caballocci.git
 cd caballocci
-npm.cmd ci
-npm.cmd run dev
+npm ci
+npm run dev
 ```
 
-En desarrollo, **Ajustes → Actualizaciones** informa que el updater no está disponible (`electron-updater` solo se activa en aplicaciones empaquetadas).
+En Windows, `npm` suele funcionar; si el shim falla, usa `npm.cmd`. En desarrollo, **Ajustes → Actualizaciones** informa que el updater no está disponible (`electron-updater` solo se activa en aplicaciones empaquetadas).
 
 Para validar y generar el instalador local:
 
-```powershell
-npm.cmd run typecheck   # verificación de tipos
-npm.cmd test            # pruebas
-npm.cmd run build       # build de producción
-npm.cmd run dist:win    # instalador NSIS x64 en release/
+```bash
+npm run typecheck   # verificación de tipos
+npm test            # pruebas
+npm run build       # build de producción
+npm run dist:win    # instalador NSIS x64 en release/ (solo Windows)
 ```
+
+El CI ejecuta estas validaciones en Windows y Linux. Para reportar un fallo o una propuesta (también desde agentes automáticos, con o sin visión), usa las plantillas al abrir un [issue](https://github.com/gattocci/caballocci/issues/new/choose); las capturas son opcionales y la evidencia textual es válida.
 
 `release/` está excluida de Git: los ejecutables se distribuyen mediante **GitHub Releases**, no dentro del historial del código fuente.
 
@@ -159,11 +161,18 @@ npm.cmd run dist:win    # instalador NSIS x64 en release/
 
 - [Contribuir](CONTRIBUTING.md)
 - [Guía para agentes](AGENTS.md)
-- [Proceso de release](docs/RELEASING.md)
-- [Sincronización móvil y formatos de intercambio](docs/MOBILE-SYNC.md)
-- [Formato de las notas de versión](docs/RELEASE-NOTES.md)
+- [Guía visual](docs/GUIA-VISUAL.md)
+- [Implementación visual](docs/IMPLEMENTACION-VISUAL.md)
+- [Pendientes de la vista Lista](docs/board-list-pendientes.md)
+- [Marcas personales](docs/post-marks.md)
 - [Colecciones anidadas](docs/nested-collections.md)
 - [Pilas de publicaciones](docs/post-stacks.md)
+- [Sincronización móvil y formatos de intercambio](docs/MOBILE-SYNC.md)
+- [Programación automática desde Android](docs/PROGRAMACION-AUTOMATICA.md)
+- [Propuestas futuras](docs/PROPUESTAS-FUTURAS.md)
+- [Proceso de release](docs/RELEASING.md)
+- [Formato de las notas de versión](docs/RELEASE-NOTES.md)
+- [Auditoría de seguridad v0.6.0](docs/AUDITORIA-SEGURIDAD-v0.6.0.md)
 - [Política y modelo de seguridad](SECURITY.md)
 - [Historial de cambios](CHANGELOG.md)
 

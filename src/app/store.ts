@@ -243,7 +243,7 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   load: async () => {
     let watchdog: number | undefined
     try {
-      if (!window.planner) throw new Error('La API de Electron no esta disponible. Inicia la aplicacion con npm.cmd run dev.')
+      if (!window.planner) throw new Error('La API de Electron no esta disponible. Inicia la aplicacion con npm run dev.')
       const timeout = new Promise<never>((_resolve, reject) => {
         watchdog = window.setTimeout(() => reject(new Error('El workspace esta tardando demasiado en responder. Cierra los programas que esten saturando el disco y pulsa Reintentar.')), 120_000)
       })

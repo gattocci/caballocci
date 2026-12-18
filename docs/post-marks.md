@@ -1,5 +1,7 @@
 # Marcas personales — ejes definidos
 
+Estado: implementado y vigente en **v0.6.0**; revisado el 2026-12-18.
+
 Las marcas son anotaciones privadas sobre una publicación. No cambian su etapa, su programación ni su prioridad, y no se publican: viven en el equipo donde se pusieron. Se gestionan desde el menú contextual del tablero y se muestran como chips en la tarjeta.
 
 ## Ejes definidos

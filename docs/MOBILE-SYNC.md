@@ -1,5 +1,7 @@
 # Aplicación móvil y sincronización
 
+Estado: contrato implementado y vigente en **v0.6.0**; revisado el 2026-12-18.
+
 ## Decisiones y semántica
 
 La aplicación de escritorio conserva la fuente de verdad: publicaciones, destinos, texto, orden multimedia e historial viven en SQL.js local. Android recibe un snapshot de lectura y no abre ni modifica la base de datos de escritorio.
@@ -124,17 +126,17 @@ Requisitos: Node.js 22+, JDK compatible con el Android Gradle Plugin del proyect
 
 Para instalar la app en un teléfono sin compilarla, descarga **Descargar APK** desde **Ajustes → App Android de caballocci**, abre el archivo descargado y confirma la instalación de Android. Si el sistema lo pide, permite temporalmente instalar apps desde la fuente que abrió el APK. Después abre la app y selecciona la raíz compartida de Syncthing. El APK oficial se adjunta a las Releases de caballocci.
 
-Desde PowerShell:
+Desde la raíz del repo (Linux/macOS o Windows; en Windows usa `npm.cmd`/`npx.cmd` si el shim falla):
 
-```powershell
-Set-Location companion-apps\mobile-sync
-npm.cmd ci
-npm.cmd run build
-npx.cmd cap sync android
-npx.cmd cap open android
+```bash
+cd companion-apps/mobile-sync
+npm ci
+npm run build
+npx cap sync android
+npx cap open android
 ```
 
-Desde Android Studio, compilar e instalar la configuración de depuración. Para el desarrollo web aislado se puede usar `npm.cmd run dev`, pero el selector de carpetas y el acceso persistente solo funcionan en la app nativa Android.
+Desde Android Studio, compilar e instalar la configuración de depuración. Para el desarrollo web aislado se puede usar `npm run dev`, pero el selector de carpetas y el acceso persistente solo funcionan en la app nativa Android.
 
 El plugin nativo usa `ACTION_OPEN_DOCUMENT_TREE` y conserva el permiso de lectura/escritura con `takePersistableUriPermission`. Revalida el acceso cada vez que lee o escribe. Si Android, Syncthing o el proveedor revocan el permiso, la operación falla explícitamente; vuelve a seleccionar la carpeta. No se solicitan permisos amplios de almacenamiento. Los eventos locales se escriben en un archivo temporal privado, se sincronizan al disco y se renombran antes de mostrarse como guardados.
 

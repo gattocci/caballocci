@@ -1,6 +1,6 @@
 # Colecciones anidadas — decisiones y limitaciones conocidas
 
-Estado: implementado en `feature/10Nov26` (migración `v33`). Resumen de la semántica y de lo que _a priori_ no es un problema, más las limitaciones aceptadas (revisables más adelante).
+Estado: implementado y vigente en **v0.6.0** (migración `v33`); revisado el 2026-12-18. Resumen de la semántica y de lo que _a priori_ no es un problema, más las limitaciones aceptadas (revisables más adelante).
 
 ## Semántica actual (qué esperar)
 
