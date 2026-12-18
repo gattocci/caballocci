@@ -60,6 +60,18 @@ function AppContent() {
     void syncPreferences()
     return () => { active = false }
   }, [load])
+  // Precarga el editor en tiempo muerto: evita el pequeño retraso del chunk lazy al abrir la primera publicación.
+  useEffect(() => {
+    if (loading || loadError) return
+    let cancelled = false
+    const preload = () => { if (!cancelled) void import('../features/editor/Editor') }
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(preload, { timeout: 2500 })
+      return () => { cancelled = true; window.cancelIdleCallback(handle) }
+    }
+    const timer = window.setTimeout(preload, 1500)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [loading, loadError])
   useEffect(() => {
     if (loading) return
     let active = true
