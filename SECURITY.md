@@ -8,8 +8,8 @@ Solo la última versión publicada recibe correcciones de seguridad.
 
 | Versión | Estado |
 | --- | --- |
-| `0.6.x` (actual) | Compatible |
-| `< 0.6` | Sin soporte |
+| `0.7.x` (actual) | Compatible |
+| `< 0.7` | Sin soporte |
 
 Si usas una versión anterior, actualiza desde **Ajustes → Actualizaciones → Buscar actualizaciones** antes de reportar un problema.
 
