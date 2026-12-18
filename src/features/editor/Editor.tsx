@@ -71,6 +71,17 @@ export function Editor({ initial, scheduledAtForNew = null, initialStatusForNew 
   const [saveState, setSaveState] = useState<'saved' | 'pending' | 'saving' | 'error'>('saved')
   const [scheduleHistoryVersion, setScheduleHistoryVersion] = useState(0)
   const [tab, setTab] = useState<'content' | 'ideas' | 'preview' | 'assistant' | 'external' | 'catalog'>('content')
+  const [notesExpanded, setNotesExpanded] = useState(false)
+  useEffect(() => {
+    if (!notesExpanded) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setNotesExpanded(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [notesExpanded])
   const [assistantIdea, setAssistantIdea] = useState('')
   const [assistantTitles, setAssistantTitles] = useState('')
   const [assistantMaster, setAssistantMaster] = useState('')
@@ -263,6 +274,13 @@ export function Editor({ initial, scheduledAtForNew = null, initialStatusForNew 
     update('caption', caption, { label: 'Insertar texto rápido', groupKey: 'post:caption' })
   }
   const updateNotes = (items: NoteItem[], change: UndoableChange = { label: 'Editar notas' }) => { setCaptionNoteFeedback(null); setNoteItems(items); update('notes', itemsToNotes(items), change) }
+  const convertNoteToSpace = (note: NoteItem) => {
+    const text = note.text.trim()
+    if (!text) return
+    const state = usePlanner.getState()
+    const notes = state.notes[state.spaceKey(quickWriteSpace)] ?? []
+    state.saveNotes(quickWriteSpace, [{ id: crypto.randomUUID(), text }, ...notes])
+  }
   const convertCaptionToNote = async () => {
     if (!draft.caption.trim() || convertingCaption) return
     const notes = [...noteItems.filter(note => note.title.trim() || note.text.trim()), { id: crypto.randomUUID(), title: '', text: draft.caption }]
@@ -527,7 +545,6 @@ export function Editor({ initial, scheduledAtForNew = null, initialStatusForNew 
       <button type="button" aria-pressed={tab === 'content'} className={tab === 'content' ? 'active' : ''} onClick={() => setTab('content')}>Contenido</button>
       <button type="button" aria-pressed={tab === 'ideas'} className={tab === 'ideas' ? 'active' : ''} onClick={() => setTab('ideas')}>Diapositivas{draft.ideaBlocks?.length ? <em className="editor-tab-count">{draft.ideaBlocks.length}</em> : null}</button>
       <button type="button" aria-pressed={tab === 'preview'} className={tab === 'preview' ? 'active' : ''} onClick={() => setTab('preview')}>Vista previa</button>
-      <button type="button" aria-pressed={false} className="notes-tab-hidden">Notas</button>
       <button type="button" aria-pressed={tab === 'assistant'} className={tab === 'assistant' ? 'active' : ''} onClick={() => setTab('assistant')}><Sparkles size={13} /> Asistente IA</button>
       {externalRecord && <button type="button" aria-pressed={tab === 'external'} className={tab === 'external' ? 'active' : ''} onClick={() => setTab('external')}><Database size={13} /> Datos externos</button>}
       {initial && <button type="button" aria-pressed={tab === 'catalog'} className={tab === 'catalog' ? 'active' : ''} onClick={() => setTab('catalog')}><Database size={13} /> Catálogo</button>}
@@ -621,13 +638,7 @@ Android: Pictures/Caballocci/     ← ubicación local de esa raíz
         </details>
         {draft.media?.map(media => <div className="media-row" key={media.id}><FileImage size={18} /><span>{media.name}</span><small>{(media.size / 1024 / 1024).toFixed(1)} MB</small></div>)}
       </>}
-      {tab === 'content' && <EditorNotes compact items={noteItems} onChange={updateNotes} onConvertToSpaceNote={note => {
-        const text = note.text.trim()
-        if (!text) return
-        const state = usePlanner.getState()
-        const notes = state.notes[state.spaceKey(quickWriteSpace)] ?? []
-        state.saveNotes(quickWriteSpace, [{ id: crypto.randomUUID(), text }, ...notes])
-      }} />}
+      {tab === 'content' && <EditorNotes compact items={noteItems} onChange={updateNotes} onConvertToSpaceNote={convertNoteToSpace} onExpand={() => setNotesExpanded(true)} />}
       {tab === 'ideas' && <EditorIdeaBlocks blocks={draft.ideaBlocks || []} onChange={(blocks, change) => update('ideaBlocks', blocks, change)} />}
       {tab === 'assistant' && <EditorAssistantPanel idea={assistantIdea} onIdeaChange={setAssistantIdea} titles={assistantTitles} onTitlesChange={setAssistantTitles} onSelectTitle={title => update('title', title)} master={assistantMaster} onMasterChange={setAssistantMaster} message={assistantMessage} onApply={applyAssistant} onCopyMark={() => void copyObsidianMark()} />}
       {tab === 'preview' && <Preview draft={draft} onMediaChange={media => update('media', media)} onError={message => reportAppError(message, 'Error en medios')} />}
@@ -635,6 +646,15 @@ Android: Pictures/Caballocci/     ← ubicación local de esa raíz
       {tab === 'catalog' && <EditorCatalogPanel categoryId={catalogCategoryId} onCategoryIdChange={setCatalogCategoryId} summary={catalogSummary} onSummaryChange={setCatalogSummary} content={catalogContent} onContentChange={setCatalogContent} useHashtags={catalogUseHashtags} onUseHashtagsChange={setCatalogUseHashtags} sync={catalogSync} endpoint={catalogEndpoint} onEndpointChange={setCatalogEndpoint} createdBy={catalogCreatedBy} onCreatedByChange={setCatalogCreatedBy} token={catalogToken} onTokenChange={setCatalogToken} configured={catalogConfig.configured} kind={catalogKind} onKindChange={setCatalogKind} busy={catalogBusy} message={catalogMessage} onSaveConfig={() => void saveCatalog()} onSync={dryRun => void syncCatalog(dryRun)} preview={catalogPreview} />}
     </div>
     <footer><div className="editor-footer-actions"><button type="button" className="ghost-button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled={!canUndo} onClick={undoDraft}><Undo2 size={15} /></button><button type="button" className="ghost-button" title="Rehacer (Ctrl+Shift+Z o Ctrl+Y)" aria-label="Rehacer" disabled={!canRedo} onClick={redoDraft}><Redo2 size={15} /></button>{initial && <><button type="button" className="ghost-button" title="Duplicar publicación" aria-label="Duplicar publicación" disabled={saving} onClick={() => void duplicatePost()}><Copy size={15} /></button><button className="danger-button" title="Eliminar" onClick={() => void runWithErrorReporting(async () => { await remove(initial.id); onClose() }, 'No se pudo eliminar la publicación')}><Trash2 size={16} /></button>{initial.isCombined && <button className="ghost-button editor-footer-uncombine" onClick={async () => { if (!window.confirm('¿Deshacer esta combinación? La publicación se conserva y las ideas recuperan su estado anterior.')) return; try { await uncombinePost(initial.id); onClose() } catch (error) { reportAppError(error, 'No se pudo deshacer la combinación') } }}>Deshacer combinación</button>}</>}{initial && <span className={'editor-save-status editor-save-' + saveState} role="status">{saveState === 'saved' ? 'Guardado' : saveState === 'saving' ? 'Guardando…' : saveState === 'error' ? 'Error al guardar' : 'Cambios pendientes'}</span>}</div><div className="editor-footer-main"><button className="ghost-button" onClick={() => void close()}>Salir</button><button className="save-button" disabled={!draft.title.trim() || saving} onClick={() => void submitAndClear()}>{saving ? 'Guardando...' : 'Guardar publicación'}</button></div></footer>
+    {notesExpanded && <div className="notes-focus-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setNotesExpanded(false) }}>
+      <section className="notes-focus" role="dialog" aria-modal="true" aria-label="Notas internas en grande">
+        <header>
+          <div><span>NOTAS INTERNAS</span><h2>{draft.title || 'Sin título todavía'}</h2></div>
+          <button type="button" className="icon-button" title="Volver al editor (Esc)" aria-label="Cerrar notas en grande" autoFocus onClick={() => setNotesExpanded(false)}><X size={18} /></button>
+        </header>
+        <div className="notes-focus-body"><EditorNotes items={noteItems} onChange={updateNotes} onConvertToSpaceNote={convertNoteToSpace} /></div>
+      </section>
+    </div>}
   </aside>
   {minimized && <div className="editor-dock" role="region" aria-label="Editor minimizado">
     <button type="button" className="editor-dock-main" onClick={restore} title="Expandir el editor (Esc)"><ChevronLeft size={16} aria-hidden="true" /><span><strong>{draft.title || 'Sin título todavía'}</strong><small aria-live="polite">{sessionFeedback || (boardPick ? 'Haz clic en una publicación del tablero para añadirla' : 'Editor minimizado')}</small></span></button>

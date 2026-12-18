@@ -60,7 +60,7 @@
 .editor .editor-main-tabs button:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; border-radius:4px; }
 .editor-tab-count { padding:1px 6px; border-radius:9px; background:#262e29; color:#aab7ad; font:normal 9px 'DM Mono',monospace; }
 .editor .editor-main-tabs button.active .editor-tab-count { background:var(--accent); color:#111; }
-.notes-tab-hidden { display:none !important; }
+
 
 /* ───────── Estado de guardado ───────── */
 .editor-save-status { align-self:center; padding:0 8px; color:var(--muted,#8b938c); font-size:11px; white-space:nowrap; }
