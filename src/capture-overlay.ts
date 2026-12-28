@@ -26,10 +26,11 @@ root.innerHTML = `
     ${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir => `<span class="capture-handle capture-handle-${dir}" data-dir="${dir}"></span>`).join('')}
   </div>
   <div class="capture-coords" id="capture-coords" aria-live="polite"></div>
-  <div class="capture-toolbar" id="capture-toolbar">
+  <div class="capture-draw-hint" id="capture-draw-hint" role="status">Dibuja un marco nuevo: arrastra sobre el escritorio · Esc para salir</div>
+  <div class="capture-toolbar" id="capture-toolbar" role="toolbar" aria-label="Opciones de captura de pantalla">
     <div class="capture-toolbar-copy">
       <strong>Captura de pantalla</strong>
-      <span>Arrastra el marco para moverlo, sus tiradores para cambiar el tamaño o fuera de él para crear uno nuevo. Flechas ajustan 1 px (Mayús 10 px).</span>
+      <span class="capture-toolbar-hint" title="Arrastra el marco para moverlo, sus tiradores para cambiar el tamaño. Flechas ajustan 1 px (Mayús 10 px). Fuera del marco, el escritorio sigue siendo interactivo.">Marco móvil · flechas 1 px (Mayús 10 px) · escritorio interactivo fuera del marco</span>
     </div>
     <div class="capture-toolbar-fields">
       <label>Formato
@@ -48,9 +49,14 @@ root.innerHTML = `
           ${CAPTURE_DELAY_OPTIONS.filter(value => value > 0).map(value => `<option value="${value}">${value / 1000} s</option>`).join('')}
         </select>
       </label>
-      <label class="capture-checkbox"><input id="capture-hide-app" type="checkbox" />Ocultar caballocci</label>
+    </div>
+    <div class="capture-toolbar-toggles">
+      <label class="capture-checkbox" title="Oculta la ventana de caballocci justo antes de capturar y la restaura al terminar."><input id="capture-hide-app" type="checkbox" />Ocultar caballocci</label>
+      <label class="capture-checkbox" title="Copia la captura al portapapeles al guardarla."><input id="capture-copy" type="checkbox" />Copiar al portapapeles</label>
+      <label class="capture-checkbox" title="Reutiliza este marco en la próxima captura. Si lo desactivas, la próxima vez se centrará en el monitor principal."><input id="capture-remember" type="checkbox" />Recordar marco</label>
     </div>
     <div class="capture-toolbar-actions">
+      <button type="button" id="capture-new" class="capture-new" aria-pressed="false" title="Dibujar un marco nuevo (N)">Nuevo marco <kbd>N</kbd></button>
       <button type="button" id="capture-cancel" class="capture-cancel">Cancelar <kbd>Esc</kbd></button>
       <button type="button" id="capture-confirm" class="capture-confirm">Capturar <kbd>Enter</kbd></button>
     </div>
@@ -74,6 +80,9 @@ const qualityInput = document.getElementById('capture-quality') as HTMLInputElem
 const qualityOutput = document.getElementById('capture-quality-output') as HTMLOutputElement
 const delaySelect = document.getElementById('capture-delay') as HTMLSelectElement
 const hideAppInput = document.getElementById('capture-hide-app') as HTMLInputElement
+const copyInput = document.getElementById('capture-copy') as HTMLInputElement
+const rememberInput = document.getElementById('capture-remember') as HTMLInputElement
+const newButton = document.getElementById('capture-new') as HTMLButtonElement
 const cancelButton = document.getElementById('capture-cancel') as HTMLButtonElement
 const confirmButton = document.getElementById('capture-confirm') as HTMLButtonElement
 const countdownElement = document.getElementById('capture-countdown')!
@@ -82,8 +91,10 @@ const errorElement = document.getElementById('capture-error')!
 let display: CaptureDisplay = { id: 0, bounds: { x: 0, y: 0, width: 1, height: 1 }, scaleFactor: 1 }
 let virtualBounds: CaptureRect = { x: 0, y: 0, width: 1, height: 1 }
 let rect: CaptureRect = { x: 0, y: 0, width: 1, height: 1 }
-let options: CaptureOptions = { format: 'png', quality: 90, delayMs: 0, hideApp: true }
+let options: CaptureOptions = { format: 'png', quality: 90, delayMs: 0, hideApp: true, copyToClipboard: false, rememberFrame: true }
 let isCoordinator = true
+let initialized = false
+let drawMode = false
 let drag: { mode: DragMode; startClientX: number; startClientY: number; startX: number; startY: number; startRect: CaptureRect } | null = null
 let busy = false
 let cancelled = false
@@ -144,8 +155,42 @@ function updateOptionsUi() {
   qualityInput.value = String(options.quality)
   delaySelect.value = CAPTURE_DELAY_OPTIONS.includes(options.delayMs as (typeof CAPTURE_DELAY_OPTIONS)[number]) ? String(options.delayMs) : '0'
   hideAppInput.checked = options.hideApp
+  copyInput.checked = options.copyToClipboard
+  rememberInput.checked = options.rememberFrame
   qualityOutput.textContent = String(options.quality)
   qualityField.hidden = options.format === 'png'
+}
+
+function applyDrawMode(value: boolean) {
+  drawMode = value
+  root.classList.toggle('capture-draw-mode', value)
+  newButton.setAttribute('aria-pressed', String(value))
+}
+
+function requestDrawMode(value: boolean) {
+  if (busy || cancelled) return
+  applyDrawMode(value)
+  void window.captureOverlay.setDrawMode(value).catch(() => undefined)
+}
+
+function reportToolbarRect() {
+  if (!initialized || !isCoordinator) return
+  if (toolbarElement.hidden) {
+    void window.captureOverlay.setToolbarRect(null).catch(() => undefined)
+    return
+  }
+  const bounds = toolbarElement.getBoundingClientRect()
+  if (bounds.width < 1 || bounds.height < 1) {
+    void window.captureOverlay.setToolbarRect(null).catch(() => undefined)
+    return
+  }
+  const toolbarRect: CaptureRect = {
+    x: Math.round(display.bounds.x + bounds.left),
+    y: Math.round(display.bounds.y + bounds.top),
+    width: Math.round(bounds.width),
+    height: Math.round(bounds.height),
+  }
+  void window.captureOverlay.setToolbarRect(toolbarRect).catch(() => undefined)
 }
 
 function syncOptionsFromInputs(broadcast: boolean) {
@@ -155,6 +200,8 @@ function syncOptionsFromInputs(broadcast: boolean) {
     quality: clamp(Number(qualityInput.value) || 90, 1, 100),
     delayMs: Number(delaySelect.value) || 0,
     hideApp: hideAppInput.checked,
+    copyToClipboard: copyInput.checked,
+    rememberFrame: rememberInput.checked,
   }
   updateOptionsUi()
   if (broadcast) void window.captureOverlay.updateOptions(options).catch(() => undefined)
@@ -220,12 +267,9 @@ function applyDrag(clientX: number, clientY: number) {
 function setBusy(value: boolean) {
   busy = value
   frameElement.classList.toggle('capture-busy', value)
-  formatSelect.disabled = value
-  qualityInput.disabled = value
-  delaySelect.disabled = value
-  hideAppInput.disabled = value
-  cancelButton.disabled = value
-  confirmButton.disabled = value
+  for (const control of [formatSelect, qualityInput, delaySelect, hideAppInput, copyInput, rememberInput, newButton, cancelButton, confirmButton]) {
+    control.disabled = value
+  }
 }
 
 function showError(message: string) {
@@ -249,8 +293,18 @@ async function confirmCapture() {
   }
   showError('')
   syncOptionsFromInputs(false)
+  applyDrawMode(false)
   setBusy(true)
-  void window.captureOverlay.beginConfirm().catch(() => undefined)
+  root.classList.add('capture-preparing')
+  try {
+    await window.captureOverlay.beginConfirm(options)
+  } catch (error) {
+    setBusy(false)
+    root.classList.remove('capture-preparing')
+    showError(error instanceof Error ? error.message : 'No se pudo iniciar la captura.')
+    void window.captureOverlay.unlock().catch(() => undefined)
+    return
+  }
   if (options.delayMs > 0) {
     countdownElement.hidden = false
     const seconds = Math.max(1, Math.ceil(options.delayMs / 1_000))
@@ -269,6 +323,7 @@ async function confirmCapture() {
     await window.captureOverlay.confirm(rect, options)
   } catch (error) {
     setBusy(false)
+    root.classList.remove('capture-preparing')
     countdownElement.hidden = true
     showError(error instanceof Error ? error.message : 'No se pudo iniciar la captura.')
     void window.captureOverlay.unlock().catch(() => undefined)
@@ -276,6 +331,7 @@ async function confirmCapture() {
 }
 
 function cancelCapture() {
+  if (cancelled) return
   cancelled = true
   void window.captureOverlay.cancel().catch(() => undefined)
 }
@@ -321,10 +377,11 @@ function endDrag() {
     renderFrame()
   }
   publishFrame()
+  if (finished.mode === 'new' && drawMode) requestDrawMode(false)
 }
 
 frameElement.addEventListener('pointerdown', event => {
-  if (busy || event.button !== 0) return
+  if (busy || cancelled || event.button !== 0) return
   const target = event.target as HTMLElement | null
   const handle = target?.closest<HTMLElement>('[data-dir]')
   const mode = (handle?.dataset.dir || 'move') as DragMode
@@ -335,7 +392,7 @@ frameElement.addEventListener('pointerdown', event => {
 })
 
 root.addEventListener('pointerdown', event => {
-  if (busy || event.button !== 0 || drag) return
+  if (busy || cancelled || event.button !== 0 || drag || !drawMode) return
   const target = event.target as HTMLElement | null
   if (!target || frameElement.contains(target) || target.closest('.capture-toolbar, .capture-coords, .capture-countdown, .capture-error, button, select, input, label')) return
   event.preventDefault()
@@ -359,12 +416,21 @@ window.addEventListener('pointercancel', endDrag)
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     event.preventDefault()
+    if (drawMode && !busy) {
+      requestDrawMode(false)
+      return
+    }
     cancelCapture()
     return
   }
   if (busy) return
   const target = event.target as HTMLElement | null
   const tag = target?.tagName || ''
+  if (event.key.toLowerCase() === 'n' && !event.ctrlKey && !event.metaKey && !event.altKey && !['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) {
+    event.preventDefault()
+    requestDrawMode(!drawMode)
+    return
+  }
   if (event.key === 'Enter') {
     if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'INPUT') return
     event.preventDefault()
@@ -386,6 +452,9 @@ formatSelect.addEventListener('change', handleOptionChange)
 qualityInput.addEventListener('input', handleOptionChange)
 delaySelect.addEventListener('change', handleOptionChange)
 hideAppInput.addEventListener('change', handleOptionChange)
+copyInput.addEventListener('change', handleOptionChange)
+rememberInput.addEventListener('change', handleOptionChange)
+newButton.addEventListener('click', () => requestDrawMode(!drawMode))
 cancelButton.addEventListener('click', cancelCapture)
 confirmButton.addEventListener('click', () => void confirmCapture())
 
@@ -397,36 +466,59 @@ window.captureOverlay.onFrame(next => {
 window.captureOverlay.onOptions(next => {
   options = { ...next }
   updateOptionsUi()
+  requestAnimationFrame(reportToolbarRect)
 })
-window.captureOverlay.onLock(() => { setBusy(true) })
+window.captureOverlay.onLock(() => {
+  applyDrawMode(false)
+  root.classList.add('capture-preparing')
+  setBusy(true)
+})
 window.captureOverlay.onUnlock(() => {
   setBusy(false)
+  root.classList.remove('capture-preparing')
   countdownElement.hidden = true
 })
+window.captureOverlay.onDrawMode(enabled => { applyDrawMode(enabled) })
+window.captureOverlay.onReset(() => { void startInit() })
 window.captureOverlay.onConfirmRequested(() => {
   if (isCoordinator) void confirmCapture()
 })
 window.captureOverlay.onComposeRequest(job => { void compose(job) })
 
-async function init() {
+if (typeof ResizeObserver !== 'undefined') {
+  const toolbarObserver = new ResizeObserver(() => reportToolbarRect())
+  toolbarObserver.observe(toolbarElement)
+}
+window.addEventListener('resize', () => reportToolbarRect())
+
+async function startInit() {
+  initialized = false
+  drag = null
+  busy = false
+  cancelled = false
+  root.classList.remove('capture-preparing', 'capture-draw-mode')
+  frameElement.classList.remove('capture-busy', 'capture-dragging')
+  applyDrawMode(false)
+  setBusy(false)
+  countdownElement.hidden = true
+  errorElement.textContent = ''
+  errorElement.hidden = true
   const context = await window.captureOverlay.context()
   display = context.display
   virtualBounds = context.virtualBounds
   rect = { ...context.frame }
   options = { ...context.options }
   isCoordinator = context.coordinator
-  if (!isCoordinator) {
-    toolbarElement.hidden = true
-    coordsElement.hidden = true
-    countdownElement.hidden = true
-    errorElement.hidden = true
-  }
+  toolbarElement.hidden = !isCoordinator
+  coordsElement.hidden = !isCoordinator
   updateOptionsUi()
   renderDisplays()
   renderFrame()
+  initialized = true
+  reportToolbarRect()
   await window.captureOverlay.ready()
 }
 
-void init().catch(error => {
+void startInit().catch(error => {
   showError(error instanceof Error ? error.message : 'No se pudo preparar la captura.')
 })

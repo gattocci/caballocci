@@ -12,7 +12,7 @@ import { registerIdeaIpcHandlers } from './idea-ipc-handlers'
 import { registerIntegrationIpcHandlers } from './integration-ipc-handlers'
 import { registerMobileSyncIpcHandlers } from './mobile-sync-ipc-handlers'
 import { registerMediaIpcHandlers } from './media-ipc-handlers'
-import { registerScreenshotIpcHandlers } from './screenshot-ipc-handlers'
+import { destroyScreenshotOverlayPool, registerScreenshotIpcHandlers } from './screenshot-ipc-handlers'
 import { registerConceptMapIpcHandlers } from './concept-map-ipc-handlers'
 import { registerPostsIpcHandlers } from './posts-ipc-handlers'
 import { validateArgumentCount, validateClipboardWrite, validateId, validateNoArguments } from './ipc-validation'
@@ -774,7 +774,7 @@ async function createWindow() {
       allowRunningInsecureContent: false,
     },
   })
-  mainWindow.on('closed', () => { mainWindow = null })
+  mainWindow.on('closed', () => { mainWindow = null; destroyScreenshotOverlayPool() })
   mainWindow.on('close', event => {
     if (allowMainWindowClose) return
     if (closeToTrayEnabled) {
@@ -1257,6 +1257,6 @@ function ensurePostMediaFolder(project: string, postId: string) {
   return folder
 }
 
-app.on('before-quit', () => { globalShortcut.unregisterAll(); tray?.destroy(); updater?.onAppWillQuit(); database?.flush() })
+app.on('before-quit', () => { destroyScreenshotOverlayPool(); globalShortcut.unregisterAll(); tray?.destroy(); updater?.onAppWillQuit(); database?.flush() })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })

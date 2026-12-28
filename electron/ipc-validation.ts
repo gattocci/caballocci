@@ -474,10 +474,21 @@ export function validateCaptureOptions(value: unknown, field = 'capture.options'
   const quality = options.quality
   const delayMs = options.delayMs
   const hideApp = options.hideApp
+  const copyToClipboard = options.copyToClipboard
+  const rememberFrame = options.rememberFrame
   if (typeof quality !== 'number' || !Number.isInteger(quality) || quality < 1 || quality > 100) invalid(`${field}.quality`)
   if (typeof delayMs !== 'number' || !Number.isInteger(delayMs) || delayMs < 0 || delayMs > 10_000) invalid(`${field}.delayMs`)
   if (typeof hideApp !== 'boolean') invalid(`${field}.hideApp`)
-  return { format, quality: quality as number, delayMs: delayMs as number, hideApp: hideApp as boolean }
+  if (typeof copyToClipboard !== 'boolean') invalid(`${field}.copyToClipboard`)
+  if (typeof rememberFrame !== 'boolean') invalid(`${field}.rememberFrame`)
+  return {
+    format,
+    quality: quality as number,
+    delayMs: delayMs as number,
+    hideApp: hideApp as boolean,
+    copyToClipboard: copyToClipboard as boolean,
+    rememberFrame: rememberFrame as boolean,
+  }
 }
 
 export function validateNoArguments(args: unknown[]) {

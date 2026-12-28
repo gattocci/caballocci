@@ -40,6 +40,9 @@ type OverlayWindowEntry = {
   window: BrowserWindow
   display: CaptureDisplay
   coordinator: boolean
+  /** true cuando la ventana ignora el ratón y deja pasar los clics al escritorio. */
+  ignoreMouse: boolean
+  ready: boolean
 }
 
 type OverlaySession = {
@@ -49,11 +52,20 @@ type OverlaySession = {
   frame: CaptureRect
   options: CaptureOptions
   settled: boolean
+  preparing: boolean
+  drawMode: boolean
+  toolbarRect: CaptureRect | null
+  readyResolvers: Array<() => void>
+  mainHidden: boolean
+  hideMainPromise: Promise<void> | null
   settle(value: CaptureSelection | null): void
   composeResolvers: Map<string, { resolve(dataUrl: string): void; reject(error: Error): void }>
 }
 
 let overlaySession: OverlaySession | null = null
+/** Ventanas del overlay reutilizables entre capturas, indexadas por monitor. */
+const overlayPool = new Map<number, BrowserWindow>()
+const OVERLAY_FRAME_MARGIN = 10
 
 function delay(milliseconds: number) {
   return new Promise<void>(resolve => setTimeout(resolve, milliseconds))
@@ -117,26 +129,128 @@ function decodeCaptureDataUrl(dataUrl: string, format: CaptureFormat) {
   return buffer
 }
 
-function requestCompose(session: OverlaySession, entry: OverlayWindowEntry, job: CaptureComposeJob) {
+function pointInRect(point: { x: number; y: number }, rect: CaptureRect) {
+  return point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height
+}
+
+function inflateRect(rect: CaptureRect, margin: number): CaptureRect {
+  return { x: rect.x - margin, y: rect.y - margin, width: rect.width + margin * 2, height: rect.height + margin * 2 }
+}
+
+/**
+ * Convierte las ventanas del overlay en ventanas clicables solo cuando el cursor está
+ * sobre el marco o la barra de herramientas. Fuera de esas zonas los clics llegan al
+ * escritorio. Durante el modo "nuevo marco" o la cuenta atrás se fuerza el estado
+ * contrario para poder dibujar o preparar la escena.
+ */
+function updateOverlayInteractivity(session: OverlaySession) {
+  if (overlaySession !== session || session.settled) return
+  let cursor: { x: number; y: number } | null = null
+  try {
+    cursor = screen.getCursorScreenPoint()
+  } catch {
+    cursor = null
+  }
+  const frameZone = inflateRect(session.frame, OVERLAY_FRAME_MARGIN)
+  const overFrame = Boolean(cursor && pointInRect(cursor, frameZone))
+  const overToolbar = Boolean(cursor && session.toolbarRect && pointInRect(cursor, session.toolbarRect))
+  for (const entry of session.windows) {
+    if (entry.window.isDestroyed()) continue
+    let ignore = true
+    if (session.preparing) ignore = true
+    else if (session.drawMode) ignore = false
+    else ignore = !(overFrame || (entry.coordinator && overToolbar))
+    if (entry.ignoreMouse === ignore) continue
+    entry.ignoreMouse = ignore
+    entry.window.setIgnoreMouseEvents(ignore, { forward: process.platform !== 'linux' })
+  }
+}
+
+function showOverlayEntry(entry: OverlayWindowEntry, focus: boolean) {
   const win = entry.window
-  if (win.isDestroyed()) return Promise.reject(new Error('La ventana de captura ya no está disponible.'))
-  return new Promise<string>((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      if (!session.composeResolvers.delete(job.id)) return
-      reject(new Error('La composición de la captura tardó demasiado.'))
-    }, 30_000)
-    session.composeResolvers.set(job.id, {
-      resolve: dataUrl => {
-        clearTimeout(timeout)
-        resolve(dataUrl)
-      },
-      reject: error => {
-        clearTimeout(timeout)
-        reject(error)
-      },
-    })
-    win.webContents.send('capture-overlay:compose', job)
+  if (win.isDestroyed()) return
+  win.setBounds(entry.display.bounds)
+  if (!win.isVisible()) {
+    if (focus && entry.coordinator) win.show()
+    else win.showInactive()
+  }
+  if (focus && entry.coordinator) {
+    win.focus()
+    win.moveTop()
+  }
+}
+
+function waitForOverlayReady(session: OverlaySession, timeoutMs = 2_500) {
+  if (session.windows.every(entry => entry.ready)) return Promise.resolve()
+  return new Promise<void>(resolve => {
+    let finished = false
+    const finish = () => {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(finish, timeoutMs)
+    session.readyResolvers.push(finish)
   })
+}
+
+function notifyOverlayReady(session: OverlaySession, entry: OverlayWindowEntry) {
+  entry.ready = true
+  if (!session.windows.every(item => item.ready)) return
+  const resolvers = session.readyResolvers.splice(0)
+  for (const resolve of resolvers) resolve()
+}
+
+/** Oculta una ventana y espera al evento `hide` (con comprobación directa de visibilidad). */
+function hideWindowAndWait(win: BrowserWindow | null | undefined) {
+  if (!win || win.isDestroyed() || !win.isVisible()) return Promise.resolve()
+  return new Promise<void>(resolve => {
+    let finished = false
+    const finish = () => {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
+      win.removeListener('hide', finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, 500)
+    win.once('hide', finish)
+    win.hide()
+    if (!win.isVisible()) finish()
+  })
+}
+
+/** Deja pasar dos fotogramas para que el compositor pinte el escritorio ya sin el overlay. */
+async function waitForCompositorFrames() {
+  await delay(16)
+  await delay(16)
+}
+
+function hideMainForSession(session: OverlaySession, mainWindow: BrowserWindow | null) {
+  if (session.hideMainPromise) return session.hideMainPromise
+  if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) {
+    session.hideMainPromise = Promise.resolve()
+    return session.hideMainPromise
+  }
+  session.mainHidden = true
+  session.hideMainPromise = hideWindowAndWait(mainWindow)
+  return session.hideMainPromise
+}
+
+async function restoreMainForSession(session: OverlaySession, mainWindow: BrowserWindow | null, focus = true) {
+  if (session.hideMainPromise) {
+    try { await session.hideMainPromise } catch { /* La restauración se intenta igualmente. */ }
+    session.hideMainPromise = null
+  }
+  if (!session.mainHidden) return
+  session.mainHidden = false
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (!mainWindow.isVisible()) {
+    if (focus) mainWindow.show()
+    else mainWindow.showInactive()
+  }
+  if (focus) mainWindow.focus()
 }
 
 function broadcastOverlay(session: OverlaySession, channel: string, payload?: unknown, except?: OverlayWindowEntry) {
@@ -144,6 +258,22 @@ function broadcastOverlay(session: OverlaySession, channel: string, payload?: un
     if (entry === except || entry.window.isDestroyed()) continue
     if (payload === undefined) entry.window.webContents.send(channel)
     else entry.window.webContents.send(channel, payload)
+  }
+}
+
+export function destroyScreenshotOverlayPool() {
+  for (const win of overlayPool.values()) {
+    if (!win.isDestroyed()) win.destroy()
+  }
+  overlayPool.clear()
+}
+
+function pruneOverlayPool(displays: CaptureDisplay[]) {
+  const activeIds = new Set(displays.map(display => display.id))
+  for (const [displayId, win] of overlayPool) {
+    if (activeIds.has(displayId) && !win.isDestroyed()) continue
+    overlayPool.delete(displayId)
+    if (!win.isDestroyed()) win.destroy()
   }
 }
 
@@ -160,6 +290,50 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     return { session, entry }
   }
 
+  const createOverlayWindow = (display: CaptureDisplay) => {
+    const window = new BrowserWindow({
+      x: display.bounds.x,
+      y: display.bounds.y,
+      width: Math.max(1, display.bounds.width),
+      height: Math.max(1, display.bounds.height),
+      frame: false,
+      transparent: true,
+      backgroundColor: '#00000000',
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      hasShadow: false,
+      show: false,
+      title: 'Captura de pantalla',
+      webPreferences: {
+        preload: path.join(__dirname, 'capture-preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        backgroundThrottling: false,
+      },
+    })
+    window.setAlwaysOnTop(true, 'screen-saver')
+    if (process.platform === 'darwin') window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    window.webContents.on('will-navigate', event => event.preventDefault())
+    window.on('closed', () => {
+      const session = overlaySession
+      if (!session || session.settled) return
+      if (session.windows.some(entry => entry.window === window)) session.settle(null)
+    })
+    window.webContents.on('render-process-gone', () => {
+      const session = overlaySession
+      if (session && !session.settled && session.windows.some(entry => entry.window === window)) session.settle(null)
+    })
+    return window
+  }
+
   ipcMain.handle('capture-overlay:context', event => {
     const { session, entry } = assertOverlaySender(event)
     return {
@@ -173,17 +347,10 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
   })
 
   ipcMain.handle('capture-overlay:ready', event => {
-    const { entry } = assertOverlaySender(event)
-    const win = entry.window
-    if (win.isDestroyed()) return
-    win.setBounds(entry.display.bounds)
-    if (entry.coordinator) {
-      if (!win.isVisible()) win.show()
-      win.focus()
-      win.moveTop()
-    } else if (!win.isVisible()) {
-      win.showInactive()
-    }
+    const { session, entry } = assertOverlaySender(event)
+    showOverlayEntry(entry, true)
+    notifyOverlayReady(session, entry)
+    updateOverlayInteractivity(session)
   })
 
   ipcMain.handle('capture-overlay:update-frame', (event, rect) => {
@@ -191,6 +358,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     const validated = validateCaptureRect(rect)
     session.frame = validated
     broadcastOverlay(session, 'capture-overlay:frame', validated, entry)
+    updateOverlayInteractivity(session)
   })
 
   ipcMain.handle('capture-overlay:update-options', (event, options) => {
@@ -200,24 +368,50 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     broadcastOverlay(session, 'capture-overlay:options', validated, entry)
   })
 
-  ipcMain.handle('capture-overlay:begin-confirm', event => {
+  ipcMain.handle('capture-overlay:set-toolbar-rect', (event, rect) => {
     const { session, entry } = assertOverlaySender(event)
-    broadcastOverlay(session, 'capture-overlay:lock', undefined, entry)
+    if (!entry.coordinator) return
+    session.toolbarRect = rect === null ? null : validateCaptureRect(rect, 'capture.toolbarRect')
+    updateOverlayInteractivity(session)
   })
 
-  ipcMain.handle('capture-overlay:unlock', event => {
+  ipcMain.handle('capture-overlay:set-draw-mode', (event, enabled) => {
     const { session } = assertOverlaySender(event)
+    if (typeof enabled !== 'boolean') throw new TypeError('Argumento IPC no valido: capture.drawMode')
+    if (session.preparing || session.settled) return
+    session.drawMode = enabled
+    broadcastOverlay(session, 'capture-overlay:draw-mode', enabled)
+    updateOverlayInteractivity(session)
+  })
+
+  ipcMain.handle('capture-overlay:begin-confirm', async (event, options) => {
+    const { session, entry } = assertOverlaySender(event)
+    if (!entry.coordinator) throw new Error('Solicitud de captura rechazada')
+    const validated = validateCaptureOptions(options)
+    session.options = validated
+    if (session.preparing) return
+    session.preparing = true
+    session.drawMode = false
+    broadcastOverlay(session, 'capture-overlay:draw-mode', false)
+    broadcastOverlay(session, 'capture-overlay:lock')
+    updateOverlayInteractivity(session)
+    if (validated.hideApp) await hideMainForSession(session, getMainWindow())
+  })
+
+  ipcMain.handle('capture-overlay:unlock', async event => {
+    const { session } = assertOverlaySender(event)
+    if (session.settled) return
+    session.preparing = false
     broadcastOverlay(session, 'capture-overlay:unlock')
+    await restoreMainForSession(session, getMainWindow(), false)
+    updateOverlayInteractivity(session)
   })
 
   ipcMain.handle('capture-overlay:request-confirm', event => {
     const { session } = assertOverlaySender(event)
     const coordinator = session.windows.find(entry => entry.coordinator && !entry.window.isDestroyed())
     if (!coordinator) throw new Error('La ventana de captura ya no está disponible.')
-    coordinator.window.setBounds(coordinator.display.bounds)
-    if (!coordinator.window.isVisible()) coordinator.window.show()
-    coordinator.window.moveTop()
-    coordinator.window.focus()
+    showOverlayEntry(coordinator, true)
     coordinator.window.webContents.send('capture-overlay:confirm-requested')
   })
 
@@ -227,6 +421,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     const validatedOptions = validateCaptureOptions(options)
     session.frame = validatedRect
     session.options = validatedOptions
+    session.drawMode = false
     session.settle({ rect: validatedRect, options: validatedOptions })
   })
 
@@ -252,7 +447,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     pending.resolve(dataUrl)
   })
 
-  const persistCapture = (buffer: Buffer, format: CaptureFormat, project: string, postId: string) => {
+  const persistCapture = async (buffer: Buffer, format: CaptureFormat, project: string, postId: string) => {
     const extension = format === 'png' ? '.png' : format === 'jpeg' ? '.jpg' : '.webp'
     const folder = ensurePostMediaFolder(project, postId)
     const stamp = captureTimestamp()
@@ -261,7 +456,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       const suffix = index === 1 ? '' : `-${index}`
       const candidate = path.join(folder, `captura-${stamp}${suffix}${extension}`)
       try {
-        fs.writeFileSync(candidate, buffer, { flag: 'wx' })
+        await fs.promises.writeFile(candidate, buffer, { flag: 'wx' })
         filePath = candidate
         break
       } catch (error) {
@@ -271,7 +466,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     }
     if (!filePath) throw new Error('No se pudo encontrar un nombre disponible para la captura.')
     try {
-      const stat = fs.statSync(filePath)
+      const stat = await fs.promises.stat(filePath)
       const asset = {
         id: randomUUID(),
         name: path.basename(filePath),
@@ -283,7 +478,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       database.saveMedia([asset])
       return { id: asset.id, name: asset.name, kind: 'image' as const, size: asset.size, mode: 'copy' as const }
     } catch (error) {
-      try { fs.unlinkSync(filePath) } catch { /* Best-effort cleanup if the database could not register the capture. */ }
+      try { await fs.promises.unlink(filePath) } catch { /* Best-effort cleanup if the database could not register the capture. */ }
       throw error
     }
   }
@@ -311,8 +506,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       if (actual.width < 1 || actual.height < 1) throw new Error('No se pudo leer la captura del monitor.')
       captured.set(displayId, { thumbnail: source.thumbnail, actual })
     }))
-    const pieces: CaptureComposePiece[] = []
-    for (const piece of plan.pieces) {
+    const cropCapturedPiece = (piece: (typeof plan.pieces)[number]) => {
       const source = captured.get(piece.displayId)
       if (!source) throw new Error('No se pudo capturar uno de los monitores del marco.')
       const { thumbnail, actual } = source
@@ -324,7 +518,26 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       const cropBottom = Math.max(cropY + 1, Math.min(actual.height, Math.round((piece.sourceCrop.y + piece.sourceCrop.height) * ratioY)))
       const cropped = thumbnail.crop({ x: cropX, y: cropY, width: cropRight - cropX, height: cropBottom - cropY })
       if (cropped.isEmpty()) throw new Error('No se pudo recortar la captura del monitor.')
-      pieces.push({ dataUrl: cropped.toDataURL(), dest: piece.dest })
+      return cropped
+    }
+
+    // Un solo monitor y PNG/JPEG: se codifica directamente con nativeImage y se evita el viaje al renderer.
+    if (plan.pieces.length === 1 && options.format !== 'webp') {
+      const piece = plan.pieces[0]!
+      let cropped = cropCapturedPiece(piece)
+      const size = cropped.getSize()
+      if (size.width !== plan.width || size.height !== plan.height) {
+        cropped = cropped.resize({ width: plan.width, height: plan.height, quality: 'best' })
+      }
+      const buffer = options.format === 'png' ? cropped.toPNG() : cropped.toJPEG(Math.min(100, Math.max(1, Math.round(options.quality))))
+      const extension = options.format === 'png' ? '.png' : '.jpg'
+      if (!buffer.length || !validImageData(extension, buffer)) throw new Error('La captura generada no tiene un formato de imagen válido.')
+      return buffer
+    }
+
+    const pieces: CaptureComposePiece[] = []
+    for (const piece of plan.pieces) {
+      pieces.push({ dataUrl: cropCapturedPiece(piece).toDataURL(), dest: piece.dest })
     }
     const dataUrl = await requestCompose(session, composeEntry, {
       id: randomUUID(),
@@ -335,6 +548,28 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       quality: options.quality,
     })
     return decodeCaptureDataUrl(dataUrl, options.format)
+  }
+
+  const requestCompose = (session: OverlaySession, entry: OverlayWindowEntry, job: CaptureComposeJob) => {
+    const win = entry.window
+    if (win.isDestroyed()) return Promise.reject(new Error('La ventana de captura ya no está disponible.'))
+    return new Promise<string>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        if (!session.composeResolvers.delete(job.id)) return
+        reject(new Error('La composición de la captura tardó demasiado.'))
+      }, 30_000)
+      session.composeResolvers.set(job.id, {
+        resolve: dataUrl => {
+          clearTimeout(timeout)
+          resolve(dataUrl)
+        },
+        reject: error => {
+          clearTimeout(timeout)
+          reject(error)
+        },
+      })
+      win.webContents.send('capture-overlay:compose', job)
+    })
   }
 
   const runCapture = async (postId: string, project: string) => {
@@ -348,6 +583,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     if (!frame) throw new Error('No se pudo preparar el marco de captura.')
     const options = parseCaptureOptions(preferences[CAPTURE_OPTIONS_PREFERENCE_KEY])
     const coordinatorDisplay = findCoordinatorDisplay(frame, displays)
+    pruneOverlayPool(displays)
 
     let resolveSelection!: (value: CaptureSelection | null) => void
     const selectionPromise = new Promise<CaptureSelection | null>(resolve => { resolveSelection = resolve })
@@ -359,6 +595,12 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       frame,
       options,
       settled: false,
+      preparing: false,
+      drawMode: false,
+      toolbarRect: null,
+      readyResolvers: [],
+      mainHidden: false,
+      hideMainPromise: null,
       settle(value) {
         if (session.settled) return
         session.settled = true
@@ -367,100 +609,72 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       composeResolvers: new Map(),
     }
 
-    let fallbackTimer: NodeJS.Timeout | undefined
-    try {
-      for (const display of displays) {
-        const window = new BrowserWindow({
-          x: display.bounds.x,
-          y: display.bounds.y,
-          width: Math.max(1, display.bounds.width),
-          height: Math.max(1, display.bounds.height),
-          frame: false,
-          transparent: true,
-          backgroundColor: '#00000000',
-          alwaysOnTop: true,
-          skipTaskbar: true,
-          resizable: false,
-          movable: false,
-          minimizable: false,
-          maximizable: false,
-          fullscreenable: false,
-          hasShadow: false,
-          show: false,
-          title: 'Captura de pantalla',
-          webPreferences: {
-            preload: path.join(__dirname, 'capture-preload.js'),
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            webSecurity: true,
-            backgroundThrottling: false,
-          },
-        })
-        window.setAlwaysOnTop(true, 'screen-saver')
-        if (process.platform === 'darwin') window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-        window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-        window.webContents.on('will-navigate', event => event.preventDefault())
-        const entry: OverlayWindowEntry = { window, display, coordinator: display.id === coordinatorDisplay.id }
-        windows.push(entry)
-        window.on('closed', () => {
-          if (!session.settled) session.settle(null)
-        })
+    const captureUrl = devServerUrl
+      ? new URL('capture.html', devServerUrl.endsWith('/') ? devServerUrl : `${devServerUrl}/`).href
+      : null
+    const loadings: Array<Promise<void>> = []
+    const reused: BrowserWindow[] = []
+    for (const display of displays) {
+      let window = overlayPool.get(display.id)
+      if (!window || window.isDestroyed()) {
+        window = createOverlayWindow(display)
+        overlayPool.set(display.id, window)
+        loadings.push(captureUrl ? window.loadURL(captureUrl) : window.loadFile(captureHtmlPath))
+      } else {
+        reused.push(window)
       }
-      overlaySession = session
-      const captureUrl = devServerUrl
-        ? new URL('capture.html', devServerUrl.endsWith('/') ? devServerUrl : `${devServerUrl}/`).href
-        : null
-      const loadings = windows.map(entry => (
-        captureUrl ? entry.window.loadURL(captureUrl) : entry.window.loadFile(captureHtmlPath)
-      ))
-      void Promise.all(loadings).then(() => {
-        fallbackTimer = setTimeout(() => {
-          for (const entry of windows) {
-            if (entry.window.isDestroyed() || entry.window.isVisible()) continue
-            entry.window.setBounds(entry.display.bounds)
-            if (entry.coordinator) {
-              entry.window.show()
-              entry.window.focus()
-              entry.window.moveTop()
-            } else {
-              entry.window.showInactive()
-            }
-          }
-        }, 2_500)
-      }).catch(() => undefined)
+      const entry: OverlayWindowEntry = { window, display, coordinator: display.id === coordinatorDisplay.id, ignoreMouse: true, ready: false }
+      windows.push(entry)
+    }
+
+    overlaySession = session
+    for (const entry of windows) {
+      if (entry.window.isDestroyed()) continue
+      entry.window.setIgnoreMouseEvents(true, { forward: process.platform !== 'linux' })
+    }
+    const mousePoller = setInterval(() => updateOverlayInteractivity(session), 25)
+    try {
+      // Las ventanas nuevas se inicializan solas al terminar de cargar; las reutilizadas reciben un reinicio.
+      for (const win of reused) win.webContents.send('capture-overlay:reset')
       await Promise.all(loadings)
+      await waitForOverlayReady(session)
+      // Si por algún motivo el renderer no avisó, mostrar las ventanas igualmente.
+      for (const entry of windows) {
+        if (entry.window.isDestroyed() || entry.window.isVisible()) continue
+        showOverlayEntry(entry, true)
+      }
+      updateOverlayInteractivity(session)
       const selection = await selectionPromise
       if (!selection) return null
-      database.savePreferences({
-        [CAPTURE_FRAME_PREFERENCE_KEY]: JSON.stringify(selection.rect),
+      const savedPreferences: Record<string, string> = {
         [CAPTURE_OPTIONS_PREFERENCE_KEY]: JSON.stringify(selection.options),
-      })
-      for (const entry of windows) {
-        if (!entry.window.isDestroyed()) entry.window.hide()
       }
-      const mainWindow = getMainWindow()
-      const restoreMain = Boolean(selection.options.hideApp && mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible())
-      if (restoreMain) mainWindow?.hide()
-      try {
-        await delay(180)
-        const composeEntry = windows.find(entry => entry.coordinator) || windows[0]
-        if (!composeEntry) throw new Error('No hay una ventana disponible para componer la captura.')
-        const buffer = await captureAndEncode(selection.rect, selection.options, displays, session, composeEntry)
-        return persistCapture(buffer, selection.options.format, project, postId)
-      } finally {
-        if (restoreMain && mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.show()
-          mainWindow.focus()
-        }
+      if (selection.options.rememberFrame) savedPreferences[CAPTURE_FRAME_PREFERENCE_KEY] = JSON.stringify(selection.rect)
+      database.savePreferences(savedPreferences)
+      if (!selection.options.rememberFrame) database.removePreference(CAPTURE_FRAME_PREFERENCE_KEY)
+
+      // Ocultar de forma determinista el overlay (y caballocci si corresponde) antes de capturar.
+      await Promise.all(windows.map(entry => hideWindowAndWait(entry.window)))
+      if (selection.options.hideApp) await hideMainForSession(session, getMainWindow())
+      await waitForCompositorFrames()
+      const composeEntry = windows.find(entry => entry.coordinator) || windows[0]
+      if (!composeEntry) throw new Error('No hay una ventana disponible para componer la captura.')
+      const buffer = await captureAndEncode(selection.rect, selection.options, displays, session, composeEntry)
+      if (selection.options.copyToClipboard) {
+        const image = nativeImage.createFromBuffer(buffer)
+        if (image.isEmpty()) throw new Error('No se pudo preparar la captura para copiarla al portapapeles.')
+        clipboard.writeImage(image)
       }
+      return await persistCapture(buffer, selection.options.format, project, postId)
     } finally {
-      if (fallbackTimer) clearTimeout(fallbackTimer)
+      clearInterval(mousePoller)
       for (const pending of session.composeResolvers.values()) pending.reject(new Error('La captura se canceló antes de terminar.'))
       session.composeResolvers.clear()
       for (const entry of windows) {
-        if (!entry.window.isDestroyed()) entry.window.destroy()
+        if (entry.window.isDestroyed() || !entry.window.isVisible()) continue
+        entry.window.hide()
       }
+      await restoreMainForSession(session, getMainWindow())
       if (overlaySession === session) overlaySession = null
     }
   }

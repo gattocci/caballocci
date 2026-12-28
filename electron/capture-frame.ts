@@ -19,6 +19,8 @@ export interface CaptureOptions {
   quality: number
   delayMs: number
   hideApp: boolean
+  copyToClipboard: boolean
+  rememberFrame: boolean
 }
 
 export interface CapturePiece {
@@ -67,6 +69,8 @@ export const DEFAULT_CAPTURE_OPTIONS: CaptureOptions = {
   quality: 90,
   delayMs: 0,
   hideApp: true,
+  copyToClipboard: false,
+  rememberFrame: true,
 }
 
 function isFiniteInteger(value: unknown): value is number {
@@ -110,6 +114,8 @@ export function parseCaptureOptions(raw: string | null | undefined): CaptureOpti
         ? candidate.delayMs
         : DEFAULT_CAPTURE_OPTIONS.delayMs,
       hideApp: typeof candidate.hideApp === 'boolean' ? candidate.hideApp : DEFAULT_CAPTURE_OPTIONS.hideApp,
+      copyToClipboard: typeof candidate.copyToClipboard === 'boolean' ? candidate.copyToClipboard : DEFAULT_CAPTURE_OPTIONS.copyToClipboard,
+      rememberFrame: typeof candidate.rememberFrame === 'boolean' ? candidate.rememberFrame : DEFAULT_CAPTURE_OPTIONS.rememberFrame,
     }
   } catch {
     return { ...DEFAULT_CAPTURE_OPTIONS }
