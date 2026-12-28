@@ -41,6 +41,8 @@ type OverlayWindowEntry = {
   coordinator: boolean
   /** true cuando la ventana ignora el ratón y deja pasar los clics al escritorio. */
   ignoreMouse: boolean
+  /** Zonas de la ventana que deben recibir el ratón: bordes, tiradores, asa y barra. */
+  hotspots: CaptureRect[]
   ready: boolean
 }
 
@@ -53,7 +55,8 @@ type OverlaySession = {
   settled: boolean
   preparing: boolean
   drawMode: boolean
-  toolbarRect: CaptureRect | null
+  /** Ventana que está arrastrando el marco o un tirador y debe seguir recibiendo el ratón. */
+  dragEntry: OverlayWindowEntry | null
   readyResolvers: Array<() => void>
   mainHidden: boolean
   hideMainPromise: Promise<void> | null
@@ -64,7 +67,6 @@ type OverlaySession = {
 let overlaySession: OverlaySession | null = null
 /** Ventanas del overlay reutilizables entre capturas, indexadas por monitor. */
 const overlayPool = new Map<number, BrowserWindow>()
-const OVERLAY_FRAME_MARGIN = 20
 
 function delay(milliseconds: number) {
   return new Promise<void>(resolve => setTimeout(resolve, milliseconds))
@@ -131,15 +133,12 @@ function pointInRect(point: { x: number; y: number }, rect: CaptureRect) {
   return point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height
 }
 
-function inflateRect(rect: CaptureRect, margin: number): CaptureRect {
-  return { x: rect.x - margin, y: rect.y - margin, width: rect.width + margin * 2, height: rect.height + margin * 2 }
-}
-
 /**
  * Convierte las ventanas del overlay en ventanas clicables solo cuando el cursor está
- * sobre el marco o la barra de herramientas. Fuera de esas zonas los clics llegan al
- * escritorio. Durante el modo "nuevo marco" o la cuenta atrás se fuerza el estado
- * contrario para poder dibujar o preparar la escena.
+ * sobre una de sus zonas activas (bordes, tiradores, asa de mover o barra). El interior
+ * del marco y el resto del escritorio dejan pasar los clics a las aplicaciones de detrás.
+ * Durante el modo "nuevo marco", un arrastre activo o la cuenta atrás se fuerza el estado
+ * necesario para dibujar, arrastrar o preparar la escena.
  */
 function updateOverlayInteractivity(session: OverlaySession) {
   if (overlaySession !== session || session.settled) return
@@ -149,15 +148,13 @@ function updateOverlayInteractivity(session: OverlaySession) {
   } catch {
     cursor = null
   }
-  const frameZone = inflateRect(session.frame, OVERLAY_FRAME_MARGIN)
-  const overFrame = Boolean(cursor && pointInRect(cursor, frameZone))
-  const overToolbar = Boolean(cursor && session.toolbarRect && pointInRect(cursor, session.toolbarRect))
   for (const entry of session.windows) {
     if (entry.window.isDestroyed()) continue
     let ignore = true
     if (session.preparing) ignore = true
     else if (session.drawMode) ignore = false
-    else ignore = !(overFrame || (entry.coordinator && overToolbar))
+    else if (session.dragEntry === entry) ignore = false
+    else ignore = !(cursor && entry.hotspots.some(rect => pointInRect(cursor, rect)))
     if (entry.ignoreMouse === ignore) continue
     entry.ignoreMouse = ignore
     entry.window.setIgnoreMouseEvents(ignore, { forward: process.platform !== 'linux' })
@@ -374,10 +371,18 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     updateOverlayInteractivity(session)
   })
 
-  ipcMain.handle('capture-overlay:set-toolbar-rect', (event, rect) => {
+  ipcMain.handle('capture-overlay:set-hotspots', (event, rects) => {
     const { session, entry } = assertOverlaySender(event)
-    if (!entry.coordinator) return
-    session.toolbarRect = rect === null ? null : validateCaptureRect(rect, 'capture.toolbarRect')
+    if (!Array.isArray(rects) || rects.length > 64) throw new TypeError('Argumento IPC no valido: capture.hotspots')
+    entry.hotspots = rects.map(rect => validateCaptureRect(rect, 'capture.hotspot'))
+    updateOverlayInteractivity(session)
+  })
+
+  ipcMain.handle('capture-overlay:set-dragging', (event, dragging) => {
+    const { session, entry } = assertOverlaySender(event)
+    if (typeof dragging !== 'boolean') throw new TypeError('Argumento IPC no valido: capture.dragging')
+    if (dragging) session.dragEntry = entry
+    else if (session.dragEntry === entry) session.dragEntry = null
     updateOverlayInteractivity(session)
   })
 
@@ -398,6 +403,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     if (session.preparing) return
     session.preparing = true
     session.drawMode = false
+    session.dragEntry = null
     broadcastOverlay(session, 'capture-overlay:draw-mode', false)
     broadcastOverlay(session, 'capture-overlay:lock')
     updateOverlayInteractivity(session)
@@ -428,6 +434,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     session.frame = validatedRect
     session.options = validatedOptions
     session.drawMode = false
+    session.dragEntry = null
     session.settle({ rect: validatedRect, options: validatedOptions })
   })
 
@@ -603,7 +610,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       settled: false,
       preparing: false,
       drawMode: false,
-      toolbarRect: null,
+      dragEntry: null,
       readyResolvers: [],
       mainHidden: false,
       hideMainPromise: null,
@@ -629,7 +636,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       } else {
         reused.push(window)
       }
-      const entry: OverlayWindowEntry = { window, display, coordinator: display.id === coordinatorDisplay.id, ignoreMouse: true, ready: false }
+      const entry: OverlayWindowEntry = { window, display, coordinator: display.id === coordinatorDisplay.id, ignoreMouse: true, hotspots: [], ready: false }
       windows.push(entry)
     }
 

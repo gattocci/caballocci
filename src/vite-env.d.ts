@@ -16,7 +16,8 @@ declare global {
       ready(): Promise<void>
       updateFrame(rect: CaptureRect): Promise<void>
       updateOptions(options: CaptureOptions): Promise<void>
-      setToolbarRect(rect: CaptureRect | null): Promise<void>
+      setHotspots(rects: CaptureRect[]): Promise<void>
+      setDragging(dragging: boolean): Promise<void>
       setDrawMode(enabled: boolean): Promise<void>
       beginConfirm(options: CaptureOptions): Promise<void>
       unlock(): Promise<void>

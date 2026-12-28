@@ -9,13 +9,20 @@ body { color: #dce5de; font-family: 'Segoe UI', system-ui, sans-serif; user-sele
 .capture-mask > div { position: absolute; background: rgba(3, 6, 5, .54); pointer-events: none; transition: background-color .15s ease; }
 #capture-root.capture-preparing .capture-mask > div { background: rgba(3, 6, 5, .16); }
 
-.capture-frame { position: absolute; z-index: 2; border: 2px solid #8bc99d; box-shadow: 0 0 0 1px rgba(0, 0, 0, .85); cursor: move; touch-action: none; }
-#capture-root.capture-preparing .capture-frame { border-style: dashed; opacity: .85; cursor: default; }
-#capture-root.capture-draw-mode .capture-frame { pointer-events: none; opacity: .8; }
+.capture-frame { position: absolute; z-index: 2; border: 2px solid #8bc99d; box-shadow: 0 0 0 1px rgba(0, 0, 0, .85); cursor: default; touch-action: none; pointer-events: none; }
+.capture-frame > * { pointer-events: auto; }
+#capture-root.capture-preparing .capture-frame { border-style: dashed; opacity: .85; }
+#capture-root.capture-preparing .capture-frame > * { pointer-events: none; }
+#capture-root.capture-draw-mode .capture-frame { opacity: .8; }
+#capture-root.capture-draw-mode .capture-frame,
+#capture-root.capture-draw-mode .capture-frame > * { pointer-events: none; }
 .capture-frame.capture-busy { cursor: default; }
 .capture-frame.capture-busy .capture-handle,
 .capture-frame.capture-busy .capture-edge { display: none; }
-.capture-frame-label { position: absolute; left: 0; top: -25px; height: 21px; padding: 0 7px; display: inline-flex; align-items: center; border: 1px solid #587b62; background: #15221a; color: #dff2e2; font: 11px/1 'Consolas', 'DM Mono', monospace; white-space: nowrap; pointer-events: none; }
+.capture-frame-label { position: absolute; z-index: 1; left: 20px; top: 10px; height: 24px; max-width: calc(100% - 40px); padding: 0 8px; display: inline-flex; align-items: center; overflow: hidden; border: 1px solid #587b62; background: rgba(21, 34, 26, .94); color: #dff2e2; font: 11px/1 'Consolas', 'DM Mono', monospace; text-overflow: ellipsis; white-space: nowrap; cursor: grab; box-shadow: 0 1px 5px #0008; touch-action: none; }
+.capture-frame-label:hover { border-color: #8bc99d; background: #1c3023; }
+.capture-frame.capture-dragging .capture-frame-label:active { cursor: grabbing; }
+.capture-frame.capture-busy .capture-frame-label { pointer-events: none; opacity: .7; }
 
 /* Zonas de redimensionado amplias: 18 px a lo largo de cada borde y 32 px en las esquinas/tiradores. */
 .capture-edge { position: absolute; background: transparent; }

@@ -22,7 +22,7 @@ root.innerHTML = `
     <div id="capture-mask-left"></div>
   </div>
   <div class="capture-frame" id="capture-frame" role="group" aria-label="Marco de captura">
-    <span class="capture-frame-label" id="capture-frame-label"></span>
+    <span class="capture-frame-label" id="capture-frame-label" data-dir="move" title="Arrastra para mover el marco"></span>
     ${['n', 'e', 's', 'w'].map(dir => `<span class="capture-edge capture-edge-${dir}" data-dir="${dir}"></span>`).join('')}
     ${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir => `<span class="capture-handle capture-handle-${dir}" data-dir="${dir}"></span>`).join('')}
   </div>
@@ -31,7 +31,7 @@ root.innerHTML = `
   <div class="capture-toolbar" id="capture-toolbar" role="toolbar" aria-label="Opciones de captura de pantalla">
     <div class="capture-toolbar-copy">
       <strong>Captura de pantalla</strong>
-      <span class="capture-toolbar-hint" title="Arrastra el marco para moverlo, sus tiradores para cambiar el tamaño. Flechas ajustan 1 px (Mayús 10 px). Fuera del marco, el escritorio sigue siendo interactivo.">Marco móvil · flechas 1 px (Mayús 10 px) · escritorio interactivo fuera del marco</span>
+      <span class="capture-toolbar-hint" title="El interior y el exterior del marco dejan pasar los clics al escritorio. Arrastra el asa ✥ para mover el marco, los bordes o tiradores para cambiar el tamaño. Flechas: 1 px (Mayús: 10 px).">Interior y exterior pasan los clics · mueve con el asa ✥ · bordes redimensionan · flechas 1 px (Mayús 10 px)</span>
     </div>
     <div class="capture-toolbar-fields">
       <label>Formato
@@ -99,6 +99,7 @@ let drawMode = false
 let drag: { mode: DragMode; pointerId: number; captureTarget: HTMLElement; startClientX: number; startClientY: number; startX: number; startY: number; startRect: CaptureRect } | null = null
 let busy = false
 let cancelled = false
+let hotspotFrame = 0
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), Math.max(min, max))
@@ -146,9 +147,10 @@ function renderFrame() {
   frameElement.style.top = `${top}px`
   frameElement.style.width = `${rect.width}px`
   frameElement.style.height = `${rect.height}px`
-  frameLabel.textContent = `${rect.width} × ${rect.height} px`
+  frameLabel.textContent = `✥ Mover · ${rect.width} × ${rect.height} px`
   coordsElement.textContent = `x ${formatSigned(rect.x)} · y ${formatSigned(rect.y)} · ${rect.width} × ${rect.height} px`
   renderMask()
+  scheduleHotspots()
 }
 
 function updateOptionsUi() {
@@ -164,6 +166,7 @@ function updateOptionsUi() {
     : 'Oculta caballocci ahora mismo y evita que aparezca en la captura.'
   qualityOutput.textContent = String(options.quality)
   qualityField.hidden = options.format === 'png'
+  scheduleHotspots()
 }
 
 function applyDrawMode(value: boolean) {
@@ -178,24 +181,40 @@ function requestDrawMode(value: boolean) {
   void window.captureOverlay.setDrawMode(value).catch(() => undefined)
 }
 
-function reportToolbarRect() {
-  if (!initialized || !isCoordinator) return
-  if (toolbarElement.hidden) {
-    void window.captureOverlay.setToolbarRect(null).catch(() => undefined)
-    return
+function collectHotspots() {
+  const rects: CaptureRect[] = []
+  const addElement = (element: Element) => {
+    const bounds = element.getBoundingClientRect()
+    const left = Math.max(0, bounds.left)
+    const top = Math.max(0, bounds.top)
+    const right = Math.min(window.innerWidth, bounds.right)
+    const bottom = Math.min(window.innerHeight, bounds.bottom)
+    if (right - left < 1 || bottom - top < 1) return
+    rects.push({
+      x: Math.round(display.bounds.x + left),
+      y: Math.round(display.bounds.y + top),
+      width: Math.max(1, Math.round(right - left)),
+      height: Math.max(1, Math.round(bottom - top)),
+    })
   }
-  const bounds = toolbarElement.getBoundingClientRect()
-  if (bounds.width < 1 || bounds.height < 1) {
-    void window.captureOverlay.setToolbarRect(null).catch(() => undefined)
-    return
+  for (const element of frameElement.querySelectorAll('.capture-edge, .capture-handle, .capture-frame-label')) {
+    addElement(element)
   }
-  const toolbarRect: CaptureRect = {
-    x: Math.round(display.bounds.x + bounds.left),
-    y: Math.round(display.bounds.y + bounds.top),
-    width: Math.round(bounds.width),
-    height: Math.round(bounds.height),
-  }
-  void window.captureOverlay.setToolbarRect(toolbarRect).catch(() => undefined)
+  if (isCoordinator && !toolbarElement.hidden) addElement(toolbarElement)
+  return rects
+}
+
+function reportHotspots() {
+  if (!initialized) return Promise.resolve()
+  return window.captureOverlay.setHotspots(collectHotspots()).catch(() => undefined)
+}
+
+function scheduleHotspots() {
+  if (!initialized || hotspotFrame) return
+  hotspotFrame = requestAnimationFrame(() => {
+    hotspotFrame = 0
+    void reportHotspots()
+  })
 }
 
 function syncOptionsFromInputs(broadcast: boolean) {
@@ -216,7 +235,7 @@ function toggleHideApp() {
   if (!isCoordinator || busy || cancelled) return
   options = { ...options, hideApp: !options.hideApp }
   updateOptionsUi()
-  requestAnimationFrame(reportToolbarRect)
+  scheduleHotspots()
   void window.captureOverlay.updateOptions(options).catch(() => undefined)
 }
 
@@ -400,6 +419,8 @@ function endDrag() {
     }
   }
   publishFrame()
+  void reportHotspots()
+  void window.captureOverlay.setDragging(false).catch(() => undefined)
   if (createdNewFrame && drawMode) requestDrawMode(false)
 }
 
@@ -407,12 +428,14 @@ frameElement.addEventListener('pointerdown', event => {
   if (busy || cancelled || drawMode || event.button !== 0) return
   const target = event.target as HTMLElement | null
   const handle = target?.closest<HTMLElement>('[data-dir]')
-  const mode = (handle?.dataset.dir || 'move') as DragMode
+  if (!handle) return
+  const mode = handle.dataset.dir as DragMode
   event.preventDefault()
   event.stopPropagation()
   drag = { mode, pointerId: event.pointerId, captureTarget: frameElement, startClientX: event.clientX, startClientY: event.clientY, startX: rect.x, startY: rect.y, startRect: { ...rect } }
   try { frameElement.setPointerCapture(event.pointerId) } catch { /* Sin captura, los eventos siguen llegando mientras el puntero siga en la ventana. */ }
   frameElement.classList.add('capture-dragging')
+  void window.captureOverlay.setDragging(true).catch(() => undefined)
 })
 
 root.addEventListener('pointerdown', event => {
@@ -431,6 +454,7 @@ root.addEventListener('pointerdown', event => {
     startRect: { ...rect },
   }
   try { root.setPointerCapture(event.pointerId) } catch { /* Sin captura, los eventos siguen llegando mientras el puntero siga en la ventana. */ }
+  void window.captureOverlay.setDragging(true).catch(() => undefined)
 })
 
 window.addEventListener('pointermove', event => {
@@ -444,6 +468,12 @@ window.addEventListener('pointerup', event => {
 window.addEventListener('pointercancel', event => {
   if (!drag || event.pointerId !== drag.pointerId) return
   endDrag()
+})
+window.addEventListener('lostpointercapture', event => {
+  if (drag && event.pointerId === drag.pointerId) endDrag()
+})
+window.addEventListener('blur', () => {
+  if (drag) endDrag()
 })
 
 window.addEventListener('keydown', event => {
@@ -499,7 +529,6 @@ window.captureOverlay.onFrame(next => {
 window.captureOverlay.onOptions(next => {
   options = { ...next }
   updateOptionsUi()
-  requestAnimationFrame(reportToolbarRect)
 })
 window.captureOverlay.onLock(() => {
   applyDrawMode(false)
@@ -519,13 +548,17 @@ window.captureOverlay.onConfirmRequested(() => {
 window.captureOverlay.onComposeRequest(job => { void compose(job) })
 
 if (typeof ResizeObserver !== 'undefined') {
-  const toolbarObserver = new ResizeObserver(() => reportToolbarRect())
+  const toolbarObserver = new ResizeObserver(() => scheduleHotspots())
   toolbarObserver.observe(toolbarElement)
 }
-window.addEventListener('resize', () => reportToolbarRect())
+window.addEventListener('resize', () => scheduleHotspots())
 
 async function startInit() {
   initialized = false
+  if (hotspotFrame) {
+    cancelAnimationFrame(hotspotFrame)
+    hotspotFrame = 0
+  }
   drag = null
   busy = false
   cancelled = false
@@ -548,7 +581,8 @@ async function startInit() {
   renderDisplays()
   renderFrame()
   initialized = true
-  reportToolbarRect()
+  await reportHotspots()
+  void window.captureOverlay.setDragging(false).catch(() => undefined)
   await window.captureOverlay.ready()
 }
 
