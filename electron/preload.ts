@@ -140,6 +140,10 @@ contextBridge.exposeInMainWorld('planner', {
     exportToPhone: (postId: string, options?: { chooseFolder?: boolean }) => ipcRenderer.invoke('media:export-to-phone', postId, options),
     imageUrl: (id: string) => `caballocci-media://asset/${encodeURIComponent(id)}`,
   },
+  capture: {
+    run: (postId: string, project: string) => ipcRenderer.invoke('capture:run', postId, project),
+    copyImage: (assetId: string) => ipcRenderer.invoke('capture:copy-image', assetId),
+  },
   files: { readText: () => ipcRenderer.invoke('files:read-text') },
   clipboard: { write: (text: string, html?: string) => ipcRenderer.invoke('clipboard:write', text, html), readHtml: () => ipcRenderer.invoke('clipboard:read-html'), readText: () => ipcRenderer.invoke('clipboard:read-text') },
   preferences: { sync: (entries: Record<string, string>) => ipcRenderer.invoke('preferences:sync', entries), remove: (key: string) => ipcRenderer.invoke('preferences:remove', key) },

@@ -12,6 +12,7 @@ import { registerIdeaIpcHandlers } from './idea-ipc-handlers'
 import { registerIntegrationIpcHandlers } from './integration-ipc-handlers'
 import { registerMobileSyncIpcHandlers } from './mobile-sync-ipc-handlers'
 import { registerMediaIpcHandlers } from './media-ipc-handlers'
+import { registerScreenshotIpcHandlers } from './screenshot-ipc-handlers'
 import { registerConceptMapIpcHandlers } from './concept-map-ipc-handlers'
 import { registerPostsIpcHandlers } from './posts-ipc-handlers'
 import { validateArgumentCount, validateClipboardWrite, validateId, validateNoArguments } from './ipc-validation'
@@ -1230,6 +1231,14 @@ function startCaballocci() {
   handle('updates:open-release-notes', withoutArguments(() => updater.openReleaseNotes()))
   registerMobileSyncIpcHandlers({ database, getMainWindow: () => mainWindow, mobileSync, handle, withoutArguments })
   registerMediaIpcHandlers({ database, dataDirectory, getMainWindow: () => mainWindow, handle, withoutArguments, ensurePostMediaFolder, mapPost })
+  registerScreenshotIpcHandlers({
+    database,
+    getMainWindow: () => mainWindow,
+    ensurePostMediaFolder,
+    handle,
+    devServerUrl,
+    captureHtmlPath: path.join(__dirname, '../dist/capture.html'),
+  })
   setSplashStatus('Cargando el tablero')
   await createWindow()
   ensureAllPostMediaFolders()
