@@ -11,7 +11,6 @@ import {
   MAX_CAPTURE_DIMENSION,
   MAX_CAPTURE_PIXELS,
   displayPhysicalSize,
-  intersectCaptureRects,
   parseCaptureOptions,
   parseCaptureRect,
   planCapture,
@@ -65,7 +64,7 @@ type OverlaySession = {
 let overlaySession: OverlaySession | null = null
 /** Ventanas del overlay reutilizables entre capturas, indexadas por monitor. */
 const overlayPool = new Map<number, BrowserWindow>()
-const OVERLAY_FRAME_MARGIN = 10
+const OVERLAY_FRAME_MARGIN = 20
 
 function delay(milliseconds: number) {
   return new Promise<void>(resolve => setTimeout(resolve, milliseconds))
@@ -86,18 +85,17 @@ function readDisplays(): CaptureDisplay[] {
   }))
 }
 
-function findCoordinatorDisplay(frame: CaptureRect, displays: CaptureDisplay[]) {
-  let best = displays.find(display => display.primary) || displays[0]!
-  let bestArea = -1
-  for (const display of displays) {
-    const intersection = intersectCaptureRects(frame, display.bounds)
-    const area = intersection ? intersection.width * intersection.height : 0
-    if (area > bestArea) {
-      best = display
-      bestArea = area
-    }
-  }
-  return best
+/**
+ * La barra de captura se queda en el monitor donde está el cursor al abrirla
+ * (donde se pulsó el botón), no salta al monitor que ocupe el marco.
+ */
+function findCoordinatorDisplay(displays: CaptureDisplay[]) {
+  try {
+    const nearest = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    const match = displays.find(display => display.id === nearest.id)
+    if (match) return match
+  } catch { /* Si falla la consulta del cursor, se usa el monitor principal. */ }
+  return displays.find(display => display.primary) || displays[0]!
 }
 
 function fileErrorCode(error: unknown) {
@@ -238,14 +236,14 @@ function hideMainForSession(session: OverlaySession, mainWindow: BrowserWindow |
   return session.hideMainPromise
 }
 
-async function restoreMainForSession(session: OverlaySession, mainWindow: BrowserWindow | null, focus = true) {
+async function restoreMainForSession(session: OverlaySession, mainWindow: BrowserWindow | null, focus = true, ensureVisible = false) {
   if (session.hideMainPromise) {
     try { await session.hideMainPromise } catch { /* La restauración se intenta igualmente. */ }
     session.hideMainPromise = null
   }
-  if (!session.mainHidden) return
+  const shouldShow = session.mainHidden || ensureVisible
   session.mainHidden = false
-  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (!shouldShow || !mainWindow || mainWindow.isDestroyed()) return
   if (!mainWindow.isVisible()) {
     if (focus) mainWindow.show()
     else mainWindow.showInactive()
@@ -346,8 +344,11 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     }
   })
 
-  ipcMain.handle('capture-overlay:ready', event => {
+  ipcMain.handle('capture-overlay:ready', async event => {
     const { session, entry } = assertOverlaySender(event)
+    // Si caballocci debe ocultarse, se hace antes de mostrar el overlay para evitar parpadeos.
+    if (session.options.hideApp) await hideMainForSession(session, getMainWindow())
+    if (session.settled) return
     showOverlayEntry(entry, true)
     notifyOverlayReady(session, entry)
     updateOverlayInteractivity(session)
@@ -361,11 +362,16 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     updateOverlayInteractivity(session)
   })
 
-  ipcMain.handle('capture-overlay:update-options', (event, options) => {
+  ipcMain.handle('capture-overlay:update-options', async (event, options) => {
     const { session, entry } = assertOverlaySender(event)
     const validated = validateCaptureOptions(options)
+    const hideChanged = validated.hideApp !== session.options.hideApp
     session.options = validated
     broadcastOverlay(session, 'capture-overlay:options', validated, entry)
+    if (!hideChanged || session.preparing || session.settled) return
+    if (validated.hideApp) await hideMainForSession(session, getMainWindow())
+    else await restoreMainForSession(session, getMainWindow(), false, true)
+    updateOverlayInteractivity(session)
   })
 
   ipcMain.handle('capture-overlay:set-toolbar-rect', (event, rect) => {
@@ -396,14 +402,14 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     broadcastOverlay(session, 'capture-overlay:lock')
     updateOverlayInteractivity(session)
     if (validated.hideApp) await hideMainForSession(session, getMainWindow())
+    else await restoreMainForSession(session, getMainWindow(), false, true)
   })
 
-  ipcMain.handle('capture-overlay:unlock', async event => {
+  ipcMain.handle('capture-overlay:unlock', event => {
     const { session } = assertOverlaySender(event)
     if (session.settled) return
     session.preparing = false
     broadcastOverlay(session, 'capture-overlay:unlock')
-    await restoreMainForSession(session, getMainWindow(), false)
     updateOverlayInteractivity(session)
   })
 
@@ -582,7 +588,7 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
     const frame = resolveCaptureFrame(parseCaptureRect(preferences[CAPTURE_FRAME_PREFERENCE_KEY]), displays, screen.getPrimaryDisplay().id)
     if (!frame) throw new Error('No se pudo preparar el marco de captura.')
     const options = parseCaptureOptions(preferences[CAPTURE_OPTIONS_PREFERENCE_KEY])
-    const coordinatorDisplay = findCoordinatorDisplay(frame, displays)
+    const coordinatorDisplay = findCoordinatorDisplay(displays)
     pruneOverlayPool(displays)
 
     let resolveSelection!: (value: CaptureSelection | null) => void
@@ -638,6 +644,9 @@ export function registerScreenshotIpcHandlers({ database, getMainWindow, ensureP
       for (const win of reused) win.webContents.send('capture-overlay:reset')
       await Promise.all(loadings)
       await waitForOverlayReady(session)
+      // La opción "Ocultar caballocci" actúa ya al abrir la captura, no solo al pulsar Capturar.
+      // El botón de la barra permite mostrarla u ocultarla al instante.
+      if (session.options.hideApp) await hideMainForSession(session, getMainWindow())
       // Si por algún motivo el renderer no avisó, mostrar las ventanas igualmente.
       for (const entry of windows) {
         if (entry.window.isDestroyed() || entry.window.isVisible()) continue

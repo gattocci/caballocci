@@ -23,6 +23,7 @@ root.innerHTML = `
   </div>
   <div class="capture-frame" id="capture-frame" role="group" aria-label="Marco de captura">
     <span class="capture-frame-label" id="capture-frame-label"></span>
+    ${['n', 'e', 's', 'w'].map(dir => `<span class="capture-edge capture-edge-${dir}" data-dir="${dir}"></span>`).join('')}
     ${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir => `<span class="capture-handle capture-handle-${dir}" data-dir="${dir}"></span>`).join('')}
   </div>
   <div class="capture-coords" id="capture-coords" aria-live="polite"></div>
@@ -51,7 +52,7 @@ root.innerHTML = `
       </label>
     </div>
     <div class="capture-toolbar-toggles">
-      <label class="capture-checkbox" title="Oculta la ventana de caballocci justo antes de capturar y la restaura al terminar."><input id="capture-hide-app" type="checkbox" />Ocultar caballocci</label>
+      <button type="button" id="capture-hide-app" class="capture-hide-toggle">Ocultar caballocci</button>
       <label class="capture-checkbox" title="Copia la captura al portapapeles al guardarla."><input id="capture-copy" type="checkbox" />Copiar al portapapeles</label>
       <label class="capture-checkbox" title="Reutiliza este marco en la próxima captura. Si lo desactivas, la próxima vez se centrará en el monitor principal."><input id="capture-remember" type="checkbox" />Recordar marco</label>
     </div>
@@ -79,7 +80,7 @@ const qualityField = document.getElementById('capture-quality-field')!
 const qualityInput = document.getElementById('capture-quality') as HTMLInputElement
 const qualityOutput = document.getElementById('capture-quality-output') as HTMLOutputElement
 const delaySelect = document.getElementById('capture-delay') as HTMLSelectElement
-const hideAppInput = document.getElementById('capture-hide-app') as HTMLInputElement
+const hideAppButton = document.getElementById('capture-hide-app') as HTMLButtonElement
 const copyInput = document.getElementById('capture-copy') as HTMLInputElement
 const rememberInput = document.getElementById('capture-remember') as HTMLInputElement
 const newButton = document.getElementById('capture-new') as HTMLButtonElement
@@ -95,7 +96,7 @@ let options: CaptureOptions = { format: 'png', quality: 90, delayMs: 0, hideApp:
 let isCoordinator = true
 let initialized = false
 let drawMode = false
-let drag: { mode: DragMode; startClientX: number; startClientY: number; startX: number; startY: number; startRect: CaptureRect } | null = null
+let drag: { mode: DragMode; pointerId: number; captureTarget: HTMLElement; startClientX: number; startClientY: number; startX: number; startY: number; startRect: CaptureRect } | null = null
 let busy = false
 let cancelled = false
 
@@ -154,9 +155,13 @@ function updateOptionsUi() {
   formatSelect.value = options.format
   qualityInput.value = String(options.quality)
   delaySelect.value = CAPTURE_DELAY_OPTIONS.includes(options.delayMs as (typeof CAPTURE_DELAY_OPTIONS)[number]) ? String(options.delayMs) : '0'
-  hideAppInput.checked = options.hideApp
   copyInput.checked = options.copyToClipboard
   rememberInput.checked = options.rememberFrame
+  hideAppButton.textContent = options.hideApp ? 'Mostrar caballocci' : 'Ocultar caballocci'
+  hideAppButton.dataset.hidden = String(options.hideApp)
+  hideAppButton.title = options.hideApp
+    ? 'Muestra caballocci ahora mismo. Al capturar permanecerá visible si no vuelves a ocultarla.'
+    : 'Oculta caballocci ahora mismo y evita que aparezca en la captura.'
   qualityOutput.textContent = String(options.quality)
   qualityField.hidden = options.format === 'png'
 }
@@ -199,12 +204,20 @@ function syncOptionsFromInputs(broadcast: boolean) {
     format: formatSelect.value as CaptureOptions['format'],
     quality: clamp(Number(qualityInput.value) || 90, 1, 100),
     delayMs: Number(delaySelect.value) || 0,
-    hideApp: hideAppInput.checked,
+    hideApp: options.hideApp,
     copyToClipboard: copyInput.checked,
     rememberFrame: rememberInput.checked,
   }
   updateOptionsUi()
   if (broadcast) void window.captureOverlay.updateOptions(options).catch(() => undefined)
+}
+
+function toggleHideApp() {
+  if (!isCoordinator || busy || cancelled) return
+  options = { ...options, hideApp: !options.hideApp }
+  updateOptionsUi()
+  requestAnimationFrame(reportToolbarRect)
+  void window.captureOverlay.updateOptions(options).catch(() => undefined)
 }
 
 function publishFrame() {
@@ -267,7 +280,7 @@ function applyDrag(clientX: number, clientY: number) {
 function setBusy(value: boolean) {
   busy = value
   frameElement.classList.toggle('capture-busy', value)
-  for (const control of [formatSelect, qualityInput, delaySelect, hideAppInput, copyInput, rememberInput, newButton, cancelButton, confirmButton]) {
+  for (const control of [formatSelect, qualityInput, delaySelect, hideAppButton, copyInput, rememberInput, newButton, cancelButton, confirmButton]) {
     control.disabled = value
   }
 }
@@ -371,23 +384,34 @@ function endDrag() {
   if (!drag) return
   const finished = drag
   drag = null
+  try {
+    if (finished.captureTarget.hasPointerCapture(finished.pointerId)) {
+      finished.captureTarget.releasePointerCapture(finished.pointerId)
+    }
+  } catch { /* La captura de puntero pudo liberarse sola al soltar el botón. */ }
   frameElement.classList.remove('capture-dragging')
-  if (finished.mode === 'new' && (rect.width < MIN_CAPTURE_FRAME_SIZE || rect.height < MIN_CAPTURE_FRAME_SIZE)) {
-    rect = finished.startRect
-    renderFrame()
+  let createdNewFrame = false
+  if (finished.mode === 'new') {
+    if (rect.width < MIN_CAPTURE_FRAME_SIZE || rect.height < MIN_CAPTURE_FRAME_SIZE) {
+      rect = finished.startRect
+      renderFrame()
+    } else {
+      createdNewFrame = true
+    }
   }
   publishFrame()
-  if (finished.mode === 'new' && drawMode) requestDrawMode(false)
+  if (createdNewFrame && drawMode) requestDrawMode(false)
 }
 
 frameElement.addEventListener('pointerdown', event => {
-  if (busy || cancelled || event.button !== 0) return
+  if (busy || cancelled || drawMode || event.button !== 0) return
   const target = event.target as HTMLElement | null
   const handle = target?.closest<HTMLElement>('[data-dir]')
   const mode = (handle?.dataset.dir || 'move') as DragMode
   event.preventDefault()
   event.stopPropagation()
-  drag = { mode, startClientX: event.clientX, startClientY: event.clientY, startX: rect.x, startY: rect.y, startRect: { ...rect } }
+  drag = { mode, pointerId: event.pointerId, captureTarget: frameElement, startClientX: event.clientX, startClientY: event.clientY, startX: rect.x, startY: rect.y, startRect: { ...rect } }
+  try { frameElement.setPointerCapture(event.pointerId) } catch { /* Sin captura, los eventos siguen llegando mientras el puntero siga en la ventana. */ }
   frameElement.classList.add('capture-dragging')
 })
 
@@ -398,20 +422,29 @@ root.addEventListener('pointerdown', event => {
   event.preventDefault()
   drag = {
     mode: 'new',
+    pointerId: event.pointerId,
+    captureTarget: root,
     startClientX: event.clientX,
     startClientY: event.clientY,
     startX: clamp(display.bounds.x + Math.round(event.clientX), virtualBounds.x, virtualBounds.x + virtualBounds.width),
     startY: clamp(display.bounds.y + Math.round(event.clientY), virtualBounds.y, virtualBounds.y + virtualBounds.height),
     startRect: { ...rect },
   }
+  try { root.setPointerCapture(event.pointerId) } catch { /* Sin captura, los eventos siguen llegando mientras el puntero siga en la ventana. */ }
 })
 
 window.addEventListener('pointermove', event => {
-  if (!drag) return
+  if (!drag || event.pointerId !== drag.pointerId) return
   applyDrag(event.clientX, event.clientY)
 })
-window.addEventListener('pointerup', endDrag)
-window.addEventListener('pointercancel', endDrag)
+window.addEventListener('pointerup', event => {
+  if (!drag || event.pointerId !== drag.pointerId) return
+  endDrag()
+})
+window.addEventListener('pointercancel', event => {
+  if (!drag || event.pointerId !== drag.pointerId) return
+  endDrag()
+})
 
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
@@ -451,9 +484,9 @@ const handleOptionChange = () => syncOptionsFromInputs(true)
 formatSelect.addEventListener('change', handleOptionChange)
 qualityInput.addEventListener('input', handleOptionChange)
 delaySelect.addEventListener('change', handleOptionChange)
-hideAppInput.addEventListener('change', handleOptionChange)
 copyInput.addEventListener('change', handleOptionChange)
 rememberInput.addEventListener('change', handleOptionChange)
+hideAppButton.addEventListener('click', toggleHideApp)
 newButton.addEventListener('click', () => requestDrawMode(!drawMode))
 cancelButton.addEventListener('click', cancelCapture)
 confirmButton.addEventListener('click', () => void confirmCapture())
