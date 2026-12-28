@@ -453,6 +453,33 @@ export function validateMediaMode(value: unknown) {
   return enumValue(value, 'mode', mediaModes)
 }
 
+export function validateCaptureRect(value: unknown, field = 'capture.rect') {
+  const rect = record(value, field)
+  const maxCoord = 1_000_000
+  const maxSize = 100_000
+  const x = rect.x
+  const y = rect.y
+  const width = rect.width
+  const height = rect.height
+  if (typeof x !== 'number' || !Number.isInteger(x) || Math.abs(x) > maxCoord) invalid(`${field}.x`)
+  if (typeof y !== 'number' || !Number.isInteger(y) || Math.abs(y) > maxCoord) invalid(`${field}.y`)
+  if (typeof width !== 'number' || !Number.isInteger(width) || width < 1 || width > maxSize) invalid(`${field}.width`)
+  if (typeof height !== 'number' || !Number.isInteger(height) || height < 1 || height > maxSize) invalid(`${field}.height`)
+  return { x: x as number, y: y as number, width: width as number, height: height as number }
+}
+
+export function validateCaptureOptions(value: unknown, field = 'capture.options') {
+  const options = record(value, field)
+  const format = enumValue(options.format, `${field}.format`, ['png', 'jpeg', 'webp'] as const)
+  const quality = options.quality
+  const delayMs = options.delayMs
+  const hideApp = options.hideApp
+  if (typeof quality !== 'number' || !Number.isInteger(quality) || quality < 1 || quality > 100) invalid(`${field}.quality`)
+  if (typeof delayMs !== 'number' || !Number.isInteger(delayMs) || delayMs < 0 || delayMs > 10_000) invalid(`${field}.delayMs`)
+  if (typeof hideApp !== 'boolean') invalid(`${field}.hideApp`)
+  return { format, quality: quality as number, delayMs: delayMs as number, hideApp: hideApp as boolean }
+}
+
 export function validateNoArguments(args: unknown[]) {
   if (args.length !== 0) invalid('unexpected')
 }
