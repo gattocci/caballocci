@@ -16,6 +16,7 @@ import { EditorCatalogPanel } from './EditorCatalogPanel'
 import { EditorSchedule, recordScheduleHistory } from './EditorSchedule'
 import { EditorExternalRecordPanel } from './EditorExternalRecordPanel'
 import { EditorMediaPicker } from './EditorMediaPicker'
+import { EditorCapture } from './EditorCapture'
 import { Preview } from './EditorMediaPreview'
 import './editor.css'
 
@@ -51,6 +52,7 @@ export function Editor({ initial, scheduledAtForNew = null, initialStatusForNew 
     textarea.focus()
     textarea.setSelectionRange(selection, selection)
   }, [draft.caption])
+  const [mediaRefreshKey, setMediaRefreshKey] = useState(0)
   const appliedMediaAttachment = useRef<string | null>(null)
   useEffect(() => {
     if (!mediaAttachment || mediaAttachment.postId !== draft.id || appliedMediaAttachment.current === mediaAttachment.id) return
@@ -60,6 +62,7 @@ export function Editor({ initial, scheduledAtForNew = null, initialStatusForNew 
       const newAssets = mediaAttachment.assets.filter(asset => !attachedIds.has(asset.id))
       return newAssets.length ? { ...current, media: [...current.media || [], ...newAssets] } : current
     }, { label: 'Adjuntar medios de la biblioteca' })
+    if (mediaAttachment.assets.length) setMediaRefreshKey(key => key + 1)
   }, [draft.id, mediaAttachment, setDraft])
   const projectOptions = Array.from(new Set([...customSpaces, ...posts.map(post => post.project), draft.project].filter(Boolean)))
   const sessionIndex = sessionPosts.findIndex(post => post.id === initial?.id)
@@ -585,7 +588,7 @@ export function Editor({ initial, scheduledAtForNew = null, initialStatusForNew 
         </div>
         <label><span className="label-icon"><Hash size={14} /> Hashtags</span><input data-undo-control value={draft.hashtags.join(' ')} onChange={e => update('hashtags', e.target.value.split(/\s+/).filter(Boolean), { label: 'Editar hashtags', groupKey: 'post:hashtags' })} placeholder="#contenido #campaña" /></label>
         <div className="field-row"><EditorSchedule historyKey={draft.id || 'new'} historyVersion={scheduleHistoryVersion} scheduledAt={draft.scheduledAt} onChange={(date, time, label) => setSchedule(date, time, label)} /><label>Proyecto<input data-undo-control list="editor-project-options" value={draft.project} onChange={e => update('project', e.target.value, { label: 'Editar proyecto', groupKey: 'post:project' })} /><datalist id="editor-project-options">{projectOptions.map(project => <option key={project} value={project} />)}</datalist></label></div>
-        <div className="media-actions"><button type="button" className="media-drop" onClick={() => void attach()}><FileImage size={23} /><span><strong>Añadir imágenes o ZIP</strong><small>PNG, JPG, WebP o un ZIP con imágenes en la raíz</small></span><Plus size={18} /></button>{showMediaPickerInEditor && <EditorMediaPicker media={draft.media || []} postId={draft.id} project={draft.project} onAttach={assets => update('media', [...draft.media || [], ...assets], { label: 'Adjuntar medios de la biblioteca' })} />}<button type="button" className="media-folder-button" title="Abrir carpeta de media" onClick={() => void window.planner.media.openFolder(draft.id, draft.project)}><FolderOpen size={17} /> Abrir carpeta</button></div>
+        <div className="media-actions"><button type="button" className="media-drop" onClick={() => void attach()}><FileImage size={23} /><span><strong>Añadir imágenes o ZIP</strong><small>PNG, JPG, WebP o un ZIP con imágenes en la raíz</small></span><Plus size={18} /></button>{showMediaPickerInEditor && <EditorMediaPicker media={draft.media || []} postId={draft.id} project={draft.project} onAttach={assets => update('media', [...draft.media || [], ...assets], { label: 'Adjuntar medios de la biblioteca' })} />}{initial && draft.id && <EditorCapture key={draft.id} postId={draft.id} project={draft.project} onCaptured={asset => { update('media', [...(draft.media || []), asset], { label: 'Captura de pantalla' }); setMediaRefreshKey(key => key + 1) }} />}<button type="button" className="media-folder-button" title="Abrir carpeta de media" onClick={() => void window.planner.media.openFolder(draft.id, draft.project)}><FolderOpen size={17} /> Abrir carpeta</button></div>
         <details className="media-export-section" open>
           <summary><Smartphone size={15} /> Enviar álbumes al celular</summary>
           <div className="media-export-section-content">
@@ -641,7 +644,7 @@ Android: Pictures/Caballocci/     ← ubicación local de esa raíz
       {tab === 'content' && <EditorNotes compact items={noteItems} onChange={updateNotes} onConvertToSpaceNote={convertNoteToSpace} onExpand={() => setNotesExpanded(true)} />}
       {tab === 'ideas' && <EditorIdeaBlocks blocks={draft.ideaBlocks || []} onChange={(blocks, change) => update('ideaBlocks', blocks, change)} />}
       {tab === 'assistant' && <EditorAssistantPanel idea={assistantIdea} onIdeaChange={setAssistantIdea} titles={assistantTitles} onTitlesChange={setAssistantTitles} onSelectTitle={title => update('title', title)} master={assistantMaster} onMasterChange={setAssistantMaster} message={assistantMessage} onApply={applyAssistant} onCopyMark={() => void copyObsidianMark()} />}
-      {tab === 'preview' && <Preview draft={draft} onMediaChange={media => update('media', media)} onError={message => reportAppError(message, 'Error en medios')} />}
+      {tab === 'preview' && <Preview draft={draft} onMediaChange={media => update('media', media)} onError={message => reportAppError(message, 'Error en medios')} refreshKey={mediaRefreshKey} />}
       {tab === 'external' && externalRecord && <EditorExternalRecordPanel record={externalRecord} />}
       {tab === 'catalog' && <EditorCatalogPanel categoryId={catalogCategoryId} onCategoryIdChange={setCatalogCategoryId} summary={catalogSummary} onSummaryChange={setCatalogSummary} content={catalogContent} onContentChange={setCatalogContent} useHashtags={catalogUseHashtags} onUseHashtagsChange={setCatalogUseHashtags} sync={catalogSync} endpoint={catalogEndpoint} onEndpointChange={setCatalogEndpoint} createdBy={catalogCreatedBy} onCreatedByChange={setCatalogCreatedBy} token={catalogToken} onTokenChange={setCatalogToken} configured={catalogConfig.configured} kind={catalogKind} onKindChange={setCatalogKind} busy={catalogBusy} message={catalogMessage} onSaveConfig={() => void saveCatalog()} onSync={dryRun => void syncCatalog(dryRun)} preview={catalogPreview} />}
     </div>

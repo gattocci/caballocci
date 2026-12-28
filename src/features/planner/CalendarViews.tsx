@@ -14,6 +14,7 @@ import { postMatchesQuery, usePlanner } from '../../app/store'
 import { useSelection } from '../../app/useSelection'
 import type { MediaAsset, Post, WorkGroup } from '../../shared/types'
 import { EditorMediaPicker } from '../editor/EditorMediaPicker'
+import { EditorCapture } from '../editor/EditorCapture'
 
 export function CalendarView({ onPickPost, pickMode = false, pickedPostIds = new Set<string>() }: { onPickPost?(id: string): boolean; pickMode?: boolean; pickedPostIds?: Set<string> }) {
   const { posts: allPosts, select, save, activeSpace, query, setQuery, selectedId } = usePlanner()
@@ -238,6 +239,7 @@ export function BoardDaySwitcher({ onPickPost, pickedPostIds = new Set<string>()
         </button>
       </div>}
       <EditorMediaPicker media={selectedPost.media || []} postId={selectedPost.id} project={selectedPost.project} onAttach={assets => onAttachMedia(selectedPost.id, assets)} />
+      <EditorCapture key={selectedPost.id} postId={selectedPost.id} project={selectedPost.project} onCaptured={asset => onAttachMedia(selectedPost.id, [asset])} />
     </div>}
   </div>, document.body)
 }

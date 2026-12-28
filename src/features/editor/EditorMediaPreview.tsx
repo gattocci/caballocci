@@ -12,7 +12,7 @@ import type { CatalogSync, ContentRecord, ContentType, IdeaBlock, MediaAsset, Pl
 
 import { errorMessage, inferredVisual, visualSequence } from './editor-utils'
 
-export function Preview({ draft, onMediaChange, onError }: { draft: PostInput; onMediaChange(media: NonNullable<PostInput['media']>): void; onError(message: string): void }) {
+export function Preview({ draft, onMediaChange, onError, refreshKey = 0 }: { draft: PostInput; onMediaChange(media: NonNullable<PostInput['media']>): void; onError(message: string): void; refreshKey?: number }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [folderAssets, setFolderAssets] = useState<MediaAsset[]>([])
   const [folderBusy, setFolderBusy] = useState(false)
@@ -93,7 +93,7 @@ export function Preview({ draft, onMediaChange, onError }: { draft: PostInput; o
       onMediaChange([...draft.media || [], ...scanned.filter(asset => !linked.has(asset.id))])
     } catch (error) { setFolderAssets([]); reportAppError(error, 'No se pudo cargar la carpeta de medios'); onError(errorMessage(error)) } finally { setFolderBusy(false) }
   }
-  useEffect(() => { void refreshFolder() }, [draft.id, draft.project])
+  useEffect(() => { void refreshFolder() }, [draft.id, draft.project, refreshKey])
   const platform = draft.platforms[0] || 'instagram'
   const text = [draft.caption, ...draft.hashtags].join(' ').trim()
   const images = folderAssets.map(asset => {

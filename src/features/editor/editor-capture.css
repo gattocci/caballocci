@@ -1,0 +1,23 @@
+.media-capture-button { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border: 1px solid #424c45; border-radius: 6px; background: #202622; color: #cfd6d1; padding: 0; cursor: pointer; }
+.media-capture-button:hover:not(:disabled),.media-capture-button:focus-visible { border-color: #78907e; color: #fff; background: #2a352d; }
+.media-capture-button:focus-visible { outline: 2px solid #8bc99d; outline-offset: 2px; }
+.media-capture-button:disabled { opacity: .55; cursor: wait; }
+.media-capture-spinner { animation: capture-button-spin .9s linear infinite; }
+@keyframes capture-button-spin { to { transform: rotate(360deg); } }
+
+.capture-toast { position: fixed; z-index: 220; right: 18px; bottom: 18px; width: min(360px, calc(100vw - 24px)); display: grid; gap: 9px; padding: 12px; border: 1px solid #4d6f57; border-radius: 8px; background: #151c17; color: #dce8df; box-shadow: 0 18px 52px #000c; }
+.capture-toast.error { border-color: #8b4b3d; background: #221613; color: #f4c2b4; }
+.capture-toast-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.capture-toast-heading > svg { flex: none; color: #8bc99d; }
+.capture-toast.error .capture-toast-heading > svg { color: #ef947d; }
+.capture-toast-heading > span { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.capture-toast-heading strong { font-size: 11px; }
+.capture-toast-heading small { overflow: hidden; color: #93a398; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.capture-toast.error .capture-toast-heading small { color: #d9a294; white-space: normal; }
+.capture-toast-close { flex: none; display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #9caf9f; cursor: pointer; }
+.capture-toast-close:hover { border-color: #3c4a40; background: #202822; color: #fff; }
+.capture-toast-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.capture-toast-actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 9px; border: 1px solid #3b4a40; border-radius: 4px; background: #1d2620; color: #cdd9d0; font-size: 9px; cursor: pointer; }
+.capture-toast-actions button:hover:not(:disabled) { border-color: #6d8c76; background: #243229; color: #fff; }
+.capture-toast-actions button:disabled { opacity: .55; cursor: wait; }
+.capture-toast-feedback { margin: 0; color: #9dc8aa; font-size: 9px; }
