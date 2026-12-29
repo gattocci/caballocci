@@ -1,6 +1,6 @@
 # Proceso de release
 
-Estado: proceso operativo vigente; revisado el 2026-12-18 (base **v0.6.0**).
+Estado: proceso operativo vigente; revisado el 2026-12-29 (base **v0.7.0**).
 
 Checklist operativo para publicar una versión de caballocci. El escritorio y la app Android complementaria **comparten el mismo número de versión**, así que siempre se bumpean juntos. Los comandos de ejemplo usan `npm` y funcionan en Linux/macOS; en Windows, si el shim falla, usa `npm.cmd`/`npx.cmd`. El paso 2 conserva la variante PowerShell 5.1 para evitar problemas de codificación.
 

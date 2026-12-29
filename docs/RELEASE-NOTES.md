@@ -1,6 +1,6 @@
 # Formato de las notas de versión
 
-Estado: reglas operativas vigentes; revisadas el 2026-12-18 (base **v0.6.0**).
+Estado: reglas operativas vigentes; revisadas el 2026-12-29 (base **v0.7.0**).
 
 Este documento define cómo deben escribirse las notas de versión (release notes) de caballocci para que funcionen correctamente en todos los lugares donde se leen. Síguelo siempre: generar unas notas compatibles por accidente no es una opción aceptable.
 
@@ -88,4 +88,4 @@ Por tanto: si respetas la plantilla, las notas se ven bien en GitHub y en la app
 
 ## Ejemplo
 
-El release actual `v0.5.0` y el archivo de notas usado en su publicación son la referencia práctica de este formato (párrafo de resumen → secciones `##` → assets → enlace de compare). Para la siguiente versión, parte de ese archivo y actualiza: introducción, secciones, migraciones (si las hay), versión del APK y enlace de compare.
+El release `v0.7.0` y el archivo de notas usado en su publicación (`release/caballocci-v0.7.0-release-notes.md`) son la referencia práctica de este formato (párrafo de resumen → secciones `##` → assets → enlace de compare). Para la siguiente versión, parte de ese archivo y actualiza: introducción, secciones, migraciones (si las hay), versión del APK y enlace de compare.
